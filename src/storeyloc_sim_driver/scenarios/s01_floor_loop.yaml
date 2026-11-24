@@ -1,0 +1,21 @@
+# Floor 0 corridor out-and-back incl. featureless section x in [3,19], plus room visits (doors on floor 0: N0 x=-8.42, S0 x=-16, S1 x=-8).
+start: {floor: 0, xy: [-18, 0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [-8, 0], speed: 2.2}
+  - walk: {to: [-8, -3.0], speed: 2.2}
+  - hold: {seconds: 1.5}
+  - walk: {to: [-8, 0], speed: 2.2}
+  - walk: {to: [-8.4, 0], speed: 2.2}
+  - walk: {to: [-8.4, 3.0], speed: 2.2}
+  - hold: {seconds: 1.5}
+  - walk: {to: [-8.4, 0], speed: 2.2}
+  - walk: {to: [18.5, 0], speed: 2.2}
+  - hold: {seconds: 1.0}
+  - walk: {to: [-8, 0], speed: 2.2}
+  - walk: {to: [-16, 0], speed: 2.2}
+  - walk: {to: [-16, -3.0], speed: 2.2}
+  - hold: {seconds: 1.5}
+  - walk: {to: [-16, 0], speed: 2.2}
+  - walk: {to: [-18, 0], speed: 2.2}
+  - hold: {seconds: 2.0}

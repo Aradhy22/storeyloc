@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+<world name="spike_world">
+  <physics name="1ms" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+  <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"></plugin>
+  <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"></plugin>
+  <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"></plugin>
+  <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+  <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"></plugin>
+  <plugin filename="gz-sim-air-pressure-system" name="gz::sim::systems::AirPressure"></plugin>
+  <gravity>0 0 -9.8</gravity>
+  <light type="directional" name="sun"><cast_shadows>false</cast_shadows><pose>0 0 10 0 0 0</pose>
+    <diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><direction>-0.5 0.1 -0.9</direction></light>
+  <scene><ambient>0.5 0.5 0.5 1</ambient></scene>
+
+  <model name="building"><static>true</static>
+    <link name="ground">
+      <collision name="g1_c"><pose>-8 0 -0.1 0 0 0</pose><geometry><box><size>24 40 0.2</size></box></geometry></collision>
+      <visual name="g1_v"><pose>-8 0 -0.1 0 0 0</pose><geometry><box><size>24 40 0.2</size></box></geometry>
+        <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>
+      <collision name="g2_c"><pose>13 0 -0.1 0 0 0</pose><geometry><box><size>14 40 0.2</size></box></geometry></collision>
+      <visual name="g2_v"><pose>13 0 -0.1 0 0 0</pose><geometry><box><size>14 40 0.2</size></box></geometry>
+        <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>
+      <collision name="g3_c"><pose>5 -10.5 -0.1 0 0 0</pose><geometry><box><size>2 19 0.2</size></box></geometry></collision>
+      <visual name="g3_v"><pose>5 -10.5 -0.1 0 0 0</pose><geometry><box><size>2 19 0.2</size></box></geometry>
+        <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>
+      <collision name="g4_c"><pose>5 10.5 -0.1 0 0 0</pose><geometry><box><size>2 19 0.2</size></box></geometry></collision>
+      <visual name="g4_v"><pose>5 10.5 -0.1 0 0 0</pose><geometry><box><size>2 19 0.2</size></box></geometry>
+        <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>
+    </link>
+    <link name="upper">
+      <collision name="u1_c"><pose>-3 0 3.4 0 0 0</pose><geometry><box><size>14 20 0.2</size></box></geometry></collision>
+      <visual name="u1_v"><pose>-3 0 3.4 0 0 0</pose><geometry><box><size>14 20 0.2</size></box></geometry>
+        <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      <collision name="u2_c"><pose>8 0 3.4 0 0 0</pose><geometry><box><size>4 20 0.2</size></box></geometry></collision>
+      <visual name="u2_v"><pose>8 0 3.4 0 0 0</pose><geometry><box><size>4 20 0.2</size></box></geometry>
+        <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      <collision name="u3_c"><pose>5 -5.5 3.4 0 0 0</pose><geometry><box><size>2 9 0.2</size></box></geometry></collision>
+      <visual name="u3_v"><pose>5 -5.5 3.4 0 0 0</pose><geometry><box><size>2 9 0.2</size></box></geometry>
+        <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      <collision name="u4_c"><pose>5 5.5 3.4 0 0 0</pose><geometry><box><size>2 9 0.2</size></box></geometry></collision>
+      <visual name="u4_v"><pose>5 5.5 3.4 0 0 0</pose><geometry><box><size>2 9 0.2</size></box></geometry>
+        <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual></link>
+    <link name="structure">
+      <collision name="gw1_c"><pose>-8 0 1.5 0 0 0</pose><geometry><box><size>0.3 20 3</size></box></geometry></collision>
+      <visual name="gw1_v"><pose>-8 0 1.5 0 0 0</pose><geometry><box><size>0.3 20 3</size></box></geometry>
+        <material><ambient>0.8 0.5 0.5 1</ambient><diffuse>0.8 0.5 0.5 1</diffuse></material></visual>
+      <collision name="gw2_c"><pose>0 9.8 1.5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry></collision>
+      <visual name="gw2_v"><pose>0 9.8 1.5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry>
+        <material><ambient>0.5 0.8 0.5 1</ambient><diffuse>0.5 0.8 0.5 1</diffuse></material></visual>
+      <collision name="gw3_c"><pose>0 -9.8 1.5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry></collision>
+      <visual name="gw3_v"><pose>0 -9.8 1.5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry>
+        <material><ambient>0.5 0.5 0.8 1</ambient><diffuse>0.5 0.5 0.8 1</diffuse></material></visual>
+      <collision name="gb1_c"><pose>-3 3 0.5 0 0 0</pose><geometry><box><size>1.5 1.5 1</size></box></geometry></collision>
+      <visual name="gb1_v"><pose>-3 3 0.5 0 0 0</pose><geometry><box><size>1.5 1.5 1</size></box></geometry>
+        <material><ambient>0.9 0.8 0.2 1</ambient><diffuse>0.9 0.8 0.2 1</diffuse></material></visual>
+      <collision name="gb2_c"><pose>-4 -4 0.75 0 0 0</pose><geometry><box><size>1 2 1.5</size></box></geometry></collision>
+      <visual name="gb2_v"><pose>-4 -4 0.75 0 0 0</pose><geometry><box><size>1 2 1.5</size></box></geometry>
+        <material><ambient>0.2 0.8 0.8 1</ambient><diffuse>0.2 0.8 0.8 1</diffuse></material></visual>
+      <collision name="gb3_c"><pose>2 -6 0.4 0 0 0</pose><geometry><box><size>2 1 0.8</size></box></geometry></collision>
+      <visual name="gb3_v"><pose>2 -6 0.4 0 0 0</pose><geometry><box><size>2 1 0.8</size></box></geometry>
+        <material><ambient>0.8 0.2 0.8 1</ambient><diffuse>0.8 0.2 0.8 1</diffuse></material></visual>
+      <collision name="uw1_c"><pose>0 9.8 5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry></collision>
+      <visual name="uw1_v"><pose>0 9.8 5 0 0 0</pose><geometry><box><size>20 0.3 3</size></box></geometry>
+        <material><ambient>0.5 0.8 0.5 1</ambient><diffuse>0.5 0.8 0.5 1</diffuse></material></visual>
+      <collision name="uw2_c"><pose>-8 0 5 0 0 0</pose><geometry><box><size>0.3 20 3</size></box></geometry></collision>
+      <visual name="uw2_v"><pose>-8 0 5 0 0 0</pose><geometry><box><size>0.3 20 3</size></box></geometry>
+        <material><ambient>0.8 0.5 0.5 1</ambient><diffuse>0.8 0.5 0.5 1</diffuse></material></visual>
+      <collision name="ub1_c"><pose>-2 4 4.0 0 0 0</pose><geometry><box><size>1.5 1.5 1</size></box></geometry></collision>
+      <visual name="ub1_v"><pose>-2 4 4.0 0 0 0</pose><geometry><box><size>1.5 1.5 1</size></box></geometry>
+        <material><ambient>0.9 0.8 0.2 1</ambient><diffuse>0.9 0.8 0.2 1</diffuse></material></visual>
+      <collision name="ub2_c"><pose>0 -5 4.25 0 0 0</pose><geometry><box><size>1 2 1.5</size></box></geometry></collision>
+      <visual name="ub2_v"><pose>0 -5 4.25 0 0 0</pose><geometry><box><size>1 2 1.5</size></box></geometry>
+        <material><ambient>0.2 0.8 0.8 1</ambient><diffuse>0.2 0.8 0.8 1</diffuse></material></visual>
+      <collision name="ub3_c"><pose>8 5 3.9 0 0 0</pose><geometry><box><size>1 1 0.8</size></box></geometry></collision>
+      <visual name="ub3_v"><pose>8 5 3.9 0 0 0</pose><geometry><box><size>1 1 0.8</size></box></geometry>
+        <material><ambient>0.8 0.2 0.8 1</ambient><diffuse>0.8 0.2 0.8 1</diffuse></material></visual></link>
+  </model>
+
+  <!-- elevator: platform top flush with z=0 at start, z=3.5 at joint pos 3.5 -->
+  <model name="elevator"><pose>5 0 0 0 0 0</pose>
+    <link name="platform"><pose>0 0 -0.05 0 0 0</pose><gravity>false</gravity>
+      <inertial><mass>200</mass><inertia><ixx>50</ixx><iyy>50</iyy><izz>100</izz></inertia></inertial>
+      <collision name="c"><geometry><box><size>1.8 1.8 0.1</size></box></geometry>
+        <surface><friction><ode><mu>2.0</mu><mu2>2.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>1.8 1.8 0.1</size></box></geometry>
+        <material><ambient>0.9 0.2 0.2 1</ambient><diffuse>0.9 0.2 0.2 1</diffuse></material></visual>
+    </link>
+    <joint name="lift" type="prismatic"><parent>world</parent><child>platform</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-0.02</lower><upper>3.52</upper><effort>100000</effort><velocity>2</velocity></limit>
+        <dynamics><damping>3000</damping></dynamics></axis></joint>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController"><joint_name>lift</joint_name><topic>/elevator/cmd_pos</topic><p_gain>30000</p_gain><i_gain>300</i_gain><d_gain>0</d_gain><i_max>5000</i_max><i_min>-5000</i_min><cmd_max>100000</cmd_max><cmd_min>-100000</cmd_min></plugin>
+  </model>
+
+  <model name="rig"><pose>5 0 0.15 0 0 0</pose>
+    <link name="base">
+      <inertial><mass>5</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz></inertia></inertial>
+      <collision name="c"><geometry><box><size>0.4 0.4 0.3</size></box></geometry>
+        <surface><friction><ode><mu>2.0</mu><mu2>2.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>0.4 0.4 0.3</size></box></geometry>
+        <material><ambient>0.2 0.2 0.9 1</ambient><diffuse>0.2 0.2 0.9 1</diffuse></material></visual>
+
+      <sensor name="lidar" type="gpu_lidar"><pose>0 0 0.25 0 0 0</pose>
+        <topic>/lidar</topic><update_rate>10</update_rate><always_on>true</always_on><visualize>false</visualize>
+        <gz_frame_id>rig/base/lidar</gz_frame_id>
+        <lidar>
+          <scan><horizontal><samples>1800</samples><resolution>1</resolution><min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal>
+                <vertical><samples>32</samples><resolution>1</resolution><min_angle>-0.5236</min_angle><max_angle>0.5236</max_angle></vertical></scan>
+          <range><min>0.3</min><max>100</max><resolution>0.01</resolution></range>
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+        </lidar></sensor>
+
+      <sensor name="rgbd" type="rgbd_camera"><pose>0.2 0 0.1 0 0 0</pose>
+        <topic>/rgbd</topic><update_rate>15</update_rate><always_on>true</always_on>
+        <gz_frame_id>rig/base/rgbd</gz_frame_id>
+        <camera><horizontal_fov>1.047</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.1</near><far>20</far></clip>
+          <depth_camera><clip><near>0.1</near><far>10</far></clip></depth_camera></camera></sensor>
+
+      <sensor name="imu" type="imu"><pose>0 0 0.1 0 0 0</pose>
+        <topic>/imu</topic><update_rate>200</update_rate><always_on>true</always_on>
+        <gz_frame_id>rig/base/imu</gz_frame_id>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></z></angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></z></linear_acceleration>
+        </imu></sensor>
+
+      <sensor name="baro" type="air_pressure"><pose>0 0 0.1 0 0 0</pose>
+        <topic>/air_pressure</topic><update_rate>20</update_rate><always_on>true</always_on>
+        <gz_frame_id>rig/base/baro</gz_frame_id>
+        <air_pressure><reference_altitude>0</reference_altitude>
+          <pressure><noise type="gaussian"><mean>0</mean><stddev>1.0</stddev></noise></pressure></air_pressure></sensor>
+    </link>
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher"><odom_frame>world</odom_frame><robot_base_frame>rig</robot_base_frame><dimensions>3</dimensions><odom_publish_frequency>50</odom_publish_frequency><odom_topic>/rig/odom</odom_topic><tf_topic>/rig/tf</tf_topic></plugin>
+    <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher"><publish_model_pose>true</publish_model_pose><publish_link_pose>false</publish_link_pose><use_pose_vector_msg>false</use_pose_vector_msg><update_frequency>50</update_frequency></plugin>
+  </model>
+</world></sdf>

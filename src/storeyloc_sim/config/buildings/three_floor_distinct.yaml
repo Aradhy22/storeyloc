@@ -1,0 +1,14 @@
+# Three floors (same layout, different furniture and textures per floor).
+name: three_floor_distinct
+seed: 7
+num_floors: 3
+floor_height: 3.5
+footprint: [40.0, 25.0]
+wall_thickness: 0.2
+identical_floors: false
+ramp:
+  enabled: false
+featureless_corridor:
+  enabled: true
+  floor: 0
+  x_range: [3.0, 19.0]

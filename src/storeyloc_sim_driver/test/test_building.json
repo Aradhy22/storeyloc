@@ -1,0 +1,11 @@
+{
+  "floors": [
+    {"index": 0, "z_floor": 0.0},
+    {"index": 1, "z_floor": 4.0},
+    {"index": 2, "z_floor": 8.0}
+  ],
+  "elevator": {
+    "center_xy": [15.0, 0.0],
+    "cabin_z_per_floor": [0.0, 4.0, 8.0]
+  }
+}

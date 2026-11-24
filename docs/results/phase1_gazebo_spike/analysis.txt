@@ -1,0 +1,22 @@
+gt_z n= 2676 rate Hz=50.00
+p n= 1070 rate Hz=20.00
+imu_az n= 10701 rate Hz=200.00
+bottom_rest GTz mean 0.1487 std 0.00003 | p mean 101321.935 std 0.959 (n=140) | imu_az mean 9.7997 std 0.0100
+top_rest GTz mean 3.6520 std 0.00004 | p mean 101279.948 std 1.165 (n=120) | imu_az mean 9.8000 std 0.0105
+final_rest GTz mean 0.1485 std 0.00003 | p mean 101322.148 std 1.020 (n=120) | imu_az mean 9.8000 std 0.0100
+pb 101321.935 pt 101279.948 dP 41.987
+GT dz 3.5034 ; std-atm dh 3.4963 ; hypsometric(T=288.15) dh 3.4959
+final-vs-initial GT z diff -0.0001
+GT z min 0.1484 max 3.6522
+tracking err (z-0.15-cmd): min -0.0552 max 0.0587
+peak |v| 0.569 m/s
+z jitter (resid from 0.5s MA) std 0.000737 max 0.002169 m
+imu_az rest [2-9s]: mean 9.7997 min 9.7583 max 9.8371
+imu_az up_accel [10-16s]: mean 9.8898 min 9.6352 max 10.4219
+imu_az up_decel [16-22s]: mean 9.7086 min 9.3871 max 10.2997
+imu_az top_rest [25-31s]: mean 9.8000 min 9.7649 max 9.8372
+imu_az down_accel [32-38s]: mean 9.7108 min 9.0875 max 10.0939
+imu_az down_decel [38-44s]: mean 9.8917 min 9.3700 max 10.1583
+imu_az final [48-56s]: mean 9.8000 min 9.7660 max 9.8297
+corr(imu_az-9.8smoothed, GT accel) =0.975
+peak up-accel from imu smoothed: +0.246 / -4.867 m/s2 (relative to rest)

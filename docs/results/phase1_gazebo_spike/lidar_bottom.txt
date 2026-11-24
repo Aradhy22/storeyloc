@@ -1,0 +1,9 @@
+frame rig/base/lidar w x h 1800 32 point_step 32 is_dense False
+fields [('x', 0, 7), ('y', 4, 7), ('z', 8, 7), ('intensity', 16, 7), ('ring', 24, 4)]
+total 57600 valid(finite) 48622
+z range (sensor frame) -0.45..2.93
+names ('x', 'y', 'z', 'intensity', 'ring')
+intensity min/max 0.0 0.0
+rings 32
+range min 0.77 max 23.86
+hist of z (sensor frame) by 0.5m: [(-0.5, 28262), (0.0, 1635), (0.5, 1405), (1.0, 1372), (1.5, 1583), (2.0, 1348), (2.5, 13017)]

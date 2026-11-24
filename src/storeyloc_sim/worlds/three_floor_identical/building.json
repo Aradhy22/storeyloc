@@ -1,0 +1,423 @@
+{
+  "name": "three_floor_identical",
+  "seed": 42,
+  "identical_floors": true,
+  "world_name": "three_floor_identical",
+  "footprint": {
+    "x": [
+      -20.0,
+      20.0
+    ],
+    "y": [
+      -12.5,
+      12.5
+    ]
+  },
+  "slab_thickness": 0.2,
+  "floor_height": 3.5,
+  "floors": [
+    {
+      "index": 0,
+      "z_floor": 0.0,
+      "z_ceiling": 3.3,
+      "z_sensor": 1.0
+    },
+    {
+      "index": 1,
+      "z_floor": 3.5,
+      "z_ceiling": 6.8,
+      "z_sensor": 4.5
+    },
+    {
+      "index": 2,
+      "z_floor": 7.0,
+      "z_ceiling": 10.3,
+      "z_sensor": 8.0
+    }
+  ],
+  "stairs": [
+    {
+      "from_floor": 0,
+      "to_floor": 1,
+      "polygon_xy": [
+        [
+          -19.9,
+          1.6
+        ],
+        [
+          -14.78,
+          1.6
+        ],
+        [
+          -14.78,
+          3.6
+        ],
+        [
+          -19.9,
+          3.6
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 3.5,
+      "riser_height": 0.175,
+      "tread_depth": 0.28,
+      "num_risers": 20,
+      "risers_flight1": 10,
+      "risers_flight2": 10,
+      "landing_z": 1.75,
+      "landing_polygon_xy": [
+        [
+          -16.08,
+          1.6
+        ],
+        [
+          -14.78,
+          1.6
+        ],
+        [
+          -14.78,
+          3.6
+        ],
+        [
+          -16.08,
+          3.6
+        ]
+      ],
+      "flight1": {
+        "lane_y": [
+          1.6,
+          2.6
+        ],
+        "x_start": -18.6,
+        "x_end": -16.08,
+        "direction": "+x"
+      },
+      "flight2": {
+        "lane_y": [
+          2.6,
+          3.6
+        ],
+        "x_start": -16.08,
+        "x_end": -18.6,
+        "direction": "-x"
+      },
+      "entry_door": {
+        "x": -19.15,
+        "y": 1.5,
+        "width": 0.9
+      }
+    },
+    {
+      "from_floor": 1,
+      "to_floor": 2,
+      "polygon_xy": [
+        [
+          -19.9,
+          1.6
+        ],
+        [
+          -14.78,
+          1.6
+        ],
+        [
+          -14.78,
+          3.6
+        ],
+        [
+          -19.9,
+          3.6
+        ]
+      ],
+      "z_min": 3.5,
+      "z_max": 7.0,
+      "riser_height": 0.175,
+      "tread_depth": 0.28,
+      "num_risers": 20,
+      "risers_flight1": 10,
+      "risers_flight2": 10,
+      "landing_z": 5.25,
+      "landing_polygon_xy": [
+        [
+          -16.08,
+          1.6
+        ],
+        [
+          -14.78,
+          1.6
+        ],
+        [
+          -14.78,
+          3.6
+        ],
+        [
+          -16.08,
+          3.6
+        ]
+      ],
+      "flight1": {
+        "lane_y": [
+          1.6,
+          2.6
+        ],
+        "x_start": -18.6,
+        "x_end": -16.08,
+        "direction": "+x"
+      },
+      "flight2": {
+        "lane_y": [
+          2.6,
+          3.6
+        ],
+        "x_start": -16.08,
+        "x_end": -18.6,
+        "direction": "-x"
+      },
+      "entry_door": {
+        "x": -19.15,
+        "y": 1.5,
+        "width": 0.9
+      }
+    }
+  ],
+  "elevator": {
+    "shaft_center_xy": [
+      -13.58,
+      2.6
+    ],
+    "shaft_size_xy": [
+      2.0,
+      2.0
+    ],
+    "shaft_polygon_xy": [
+      [
+        -14.58,
+        1.6
+      ],
+      [
+        -12.58,
+        1.6
+      ],
+      [
+        -12.58,
+        3.6
+      ],
+      [
+        -14.58,
+        3.6
+      ]
+    ],
+    "z_min": 0.0,
+    "z_max": 10.5,
+    "cabin_z_per_floor": [
+      0.0,
+      3.5,
+      7.0
+    ],
+    "joint_name": "elevator_lift",
+    "gz_command_topic": "/elevator/cmd_pos",
+    "joint_limits": [
+      -0.02,
+      7.02
+    ],
+    "door": {
+      "x": -13.58,
+      "y": 1.5,
+      "width": 1.2
+    },
+    "cabin_open_side": "-y"
+  },
+  "featureless_corridor": {
+    "floor": 0,
+    "polygon_xy": [
+      [
+        3.0,
+        -1.4
+      ],
+      [
+        19.0,
+        -1.4
+      ],
+      [
+        19.0,
+        1.4
+      ],
+      [
+        3.0,
+        1.4
+      ]
+    ],
+    "z_min": 0.0,
+    "z_max": 3.3,
+    "note": "plain flat-colour walls/floor/ceiling; no doors or furniture along this section"
+  },
+  "ramp": null,
+  "spawn_points": [
+    {
+      "floor": 0,
+      "name": "corridor_west",
+      "x": -8.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 0.0,
+      "z_sensor": 1.0
+    },
+    {
+      "floor": 0,
+      "name": "corridor_center",
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 0.0,
+      "z_sensor": 1.0
+    },
+    {
+      "floor": 0,
+      "name": "stair_front",
+      "x": -19.15,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 0.0,
+      "z_sensor": 1.0
+    },
+    {
+      "floor": 0,
+      "name": "elevator_front",
+      "x": -13.58,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 0.0,
+      "z_sensor": 1.0
+    },
+    {
+      "floor": 1,
+      "name": "corridor_west",
+      "x": -8.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 3.5,
+      "z_sensor": 4.5
+    },
+    {
+      "floor": 1,
+      "name": "corridor_center",
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 3.5,
+      "z_sensor": 4.5
+    },
+    {
+      "floor": 1,
+      "name": "stair_front",
+      "x": -19.15,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 3.5,
+      "z_sensor": 4.5
+    },
+    {
+      "floor": 1,
+      "name": "elevator_front",
+      "x": -13.58,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 3.5,
+      "z_sensor": 4.5
+    },
+    {
+      "floor": 2,
+      "name": "corridor_west",
+      "x": -8.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 7.0,
+      "z_sensor": 8.0
+    },
+    {
+      "floor": 2,
+      "name": "corridor_center",
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 7.0,
+      "z_sensor": 8.0
+    },
+    {
+      "floor": 2,
+      "name": "stair_front",
+      "x": -19.15,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 7.0,
+      "z_sensor": 8.0
+    },
+    {
+      "floor": 2,
+      "name": "elevator_front",
+      "x": -13.58,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 7.0,
+      "z_sensor": 8.0
+    }
+  ],
+  "rig": {
+    "model": "rig",
+    "joints": [
+      "gantry_x",
+      "gantry_y",
+      "gantry_z",
+      "gantry_yaw"
+    ],
+    "cmd_topics": [
+      "/rig/cmd/x",
+      "/rig/cmd/y",
+      "/rig/cmd/z",
+      "/rig/cmd/yaw"
+    ],
+    "odom_topic": "/rig/odom",
+    "sensor_height": 1.0
+  },
+  "furniture_count_per_floor": [
+    39,
+    39,
+    39
+  ],
+  "spec": {
+    "name": "three_floor_identical",
+    "seed": 42,
+    "num_floors": 3,
+    "floor_height": 3.5,
+    "footprint": [
+      40.0,
+      25.0
+    ],
+    "wall_thickness": 0.2,
+    "identical_floors": true,
+    "ramp": {
+      "enabled": false,
+      "angle_deg": 14.0,
+      "width": 2.0
+    },
+    "featureless_corridor": {
+      "enabled": true,
+      "floor": 0,
+      "x_range": [
+        3.0,
+        19.0
+      ]
+    },
+    "stairs": {
+      "riser": 0.175,
+      "tread": 0.28,
+      "lane_width": 1.0
+    },
+    "elevator": {
+      "shaft_size": 2.0
+    },
+    "furniture": {
+      "min_per_room": 2,
+      "max_per_room": 5
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+ "map": "lidar_camera_imu_baro",
+ "n_floors": 3,
+ "n_keyframes": 532,
+ "keyframes_per_floor": {
+  "0": 225,
+  "1": 181,
+  "2": 126
+ },
+ "majority_map_est_to_true": {
+  "0": 0,
+  "1": 1,
+  "2": 2
+ },
+ "floor_accuracy_all": 0.9962406015037594,
+ "floor_accuracy_outside_transitions": 1.0,
+ "confusion_est_vs_true": {
+  "0": {
+   "0": 225,
+   "1": 0,
+   "2": 0
+  },
+  "1": {
+   "0": 2,
+   "1": 179,
+   "2": 0
+  },
+  "2": {
+   "0": 0,
+   "1": 0,
+   "2": 126
+  }
+ },
+ "transitions": [
+  {
+   "type": "elevator",
+   "from": 0,
+   "to": 1,
+   "delta_z": 2.9942765911683735,
+   "t_before_s": 86.10000000000001,
+   "t_after_s": 106.7
+  },
+  {
+   "type": "elevator",
+   "from": 1,
+   "to": 2,
+   "delta_z": 3.4347316891131805,
+   "t_before_s": 181.70000000000002,
+   "t_after_s": 196.5
+  },
+  {
+   "type": "elevator",
+   "from": 2,
+   "to": 0,
+   "delta_z": -6.985850355064715,
+   "t_before_s": 249.50000000000003,
+   "t_after_s": 265.7
+  }
+ ],
+ "truth_transitions": [
+  {
+   "segment": "stairs",
+   "start_s": 71.518,
+   "end_s": 109.138,
+   "from": 0,
+   "to": 1
+  },
+  {
+   "segment": "elevator",
+   "start_s": 178.718,
+   "end_s": 191.838,
+   "from": 1,
+   "to": 2
+  },
+  {
+   "segment": "elevator",
+   "start_s": 247.278,
+   "end_s": 260.418,
+   "from": 2,
+   "to": 0
+  }
+ ]
+}

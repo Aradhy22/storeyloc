@@ -1,0 +1,13 @@
+# Elevator 0 -> 2 -> 0 with short corridor walks on floor 2.
+start: {floor: 0, xy: [-8, 0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [-13.58, 0], speed: 1.2}
+  - elevator: {to_floor: 2, door_wait: 3.0}
+  - walk: {to: [-13.58, 0], speed: 1.0}
+  - walk: {to: [-6, 0], speed: 2.2}
+  - walk: {to: [-13.58, 0], speed: 2.2}
+  - elevator: {to_floor: 0, door_wait: 3.0}
+  - walk: {to: [-13.58, 0], speed: 1.0}
+  - walk: {to: [-8, 0], speed: 2.2}
+  - hold: {seconds: 2.0}
