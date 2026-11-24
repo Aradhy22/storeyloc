@@ -1,0 +1,13 @@
+repositories:
+  upstream/StrataSLAM:
+    type: git
+    url: https://github.com/EasyNavigation/StrataSLAM
+    version: e3bde356b60c61c10756867e478c6786c6095612
+  upstream/lidar_localization_ros2:
+    type: git
+    url: https://github.com/rsasaki0109/lidar_localization_ros2
+    version: a1d56ecbde0eb65ad6e238bca124aac95a226c30
+  upstream/ndt_omp_ros2:
+    type: git
+    url: https://github.com/rsasaki0109/ndt_omp_ros2
+    version: 17ce1e19831447a1f5bc5a68a4522fa8087f8933

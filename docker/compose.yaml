@@ -1,0 +1,22 @@
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: build
+    image: storeyloc:dev
+    working_dir: /ws
+    volumes:
+      - ..:/ws
+    stdin_open: true
+    tty: true
+    command: bash
+
+  ci:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: build
+    image: storeyloc:ci
+    working_dir: /ws
+    command: bash -c "scripts/build.sh && scripts/test.sh"

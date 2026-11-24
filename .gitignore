@@ -1,0 +1,8 @@
+build/
+install/
+log/
+src/upstream/
+__pycache__/
+*.pyc
+.vscode/
+.claude/settings.local.json

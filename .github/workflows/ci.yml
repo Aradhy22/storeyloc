@@ -1,0 +1,26 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f docker/Dockerfile --target build -t storeyloc:ci .
+      - name: Run tests
+        run: |
+          mkdir -p log
+          docker run --name storeyloc-test storeyloc:ci scripts/test.sh
+      - name: Copy logs
+        if: failure()
+        run: mkdir -p log && docker cp storeyloc-test:/ws/log/. ./log/ || true
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: colcon-log
+          path: log/
+          if-no-files-found: ignore
