@@ -27,6 +27,11 @@ docker compose -f docker/compose.yaml run --rm dev    # interactive shell, repo 
 docker compose -f docker/compose.yaml run --rm ci     # build + test
 ```
 
+The dev container keeps its own `build/`, `install/` and `log/` in named volumes (shadowing the host's), so it uses
+the image-built install. Run `scripts/build.sh` inside the container to rebuild after editing code. Because the bind
+mount replaces the image's `src`, import sources on the host first (`scripts/import_sources.sh`).
+`docker compose -f docker/compose.yaml down -v` resets the volumes.
+
 ## License
 
 Apache-2.0 (see `LICENSE`). Upstream licences: StrataSLAM Apache-2.0, lidar_localization_ros2 BSD-2-Clause,

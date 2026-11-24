@@ -8,6 +8,9 @@ services:
     working_dir: /ws
     volumes:
       - ..:/ws
+      - storeyloc_build:/ws/build
+      - storeyloc_install:/ws/install
+      - storeyloc_log:/ws/log
     stdin_open: true
     tty: true
     command: bash
@@ -20,3 +23,8 @@ services:
     image: storeyloc:ci
     working_dir: /ws
     command: bash -c "scripts/build.sh && scripts/test.sh"
+
+volumes:
+  storeyloc_build:
+  storeyloc_install:
+  storeyloc_log:
