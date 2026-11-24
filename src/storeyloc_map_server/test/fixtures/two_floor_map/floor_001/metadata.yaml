@@ -1,0 +1,5 @@
+floor_id: 1
+cloud_frame: base
+placement:
+  theta: 1.5707963267948966
+  t: [1, 2, 3]

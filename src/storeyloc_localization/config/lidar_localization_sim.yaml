@@ -1,0 +1,58 @@
+# lidar_localization_ros2 config for the storeyloc Gazebo recordings (indoor 40x25 m, 32x1024 lidar @10 Hz).
+# Launch args override: use_sim_time, use_pcd_map, map_path, initial_pose_*, registration_method,
+# use_imu_preintegration (see launch/localize_bag.launch.py).
+/**:
+    ros__parameters:
+      use_sim_time: true
+      # --- registration ---
+      registration_method: "NDT_OMP"     # alt: "SMALL_GICP" via launch arg registration:=SMALL_GICP
+      ndt_resolution: 1.0                # indoor rooms/corridor 2.5-3 m wide: 1 m cells resolve walls
+      ndt_step_size: 0.1
+      ndt_num_threads: 4
+      ndt_max_iterations: 35
+      transform_epsilon: 0.01
+      gicp_corr_randomness: 20
+      gicp_max_correspondence_distance: 1.5
+      vgicp_voxel_resolution: 1.0
+      # --- scan preprocessing ---
+      voxel_leaf_size: 0.25              # 32k pts/scan -> few thousand; keeps NDT fast at 10 Hz
+      scan_min_range: 0.6
+      scan_max_range: 30.0               # building is 40x25 m, observed max range ~20 m
+      scan_period: 0.1
+      # --- acceptance ---
+      score_threshold: 1.5               # fitness (mean sq. dist); untuned placeholder. Healthy tracking stays < 0.04 (docs/results/phase2.md)
+      reject_above_score_threshold: true
+      # --- map ---
+      use_pcd_map: true                  # false -> subscribe /map (PointCloud2, transient_local, frame "map")
+      map_path: ""
+      # --- initial pose: always set by launch args; qw=1 so quaternion is valid ---
+      set_initial_pose: true
+      initial_pose_x: 0.0
+      initial_pose_y: 0.0
+      initial_pose_z: 0.0
+      initial_pose_qx: 0.0
+      initial_pose_qy: 0.0
+      initial_pose_qz: 0.0
+      initial_pose_qw: 1.0
+      # --- motion prior ---
+      use_odom: false                    # no wheel odom (and /rig/odom is ground truth!)
+      use_twist_prediction: false
+      predict_pose_from_previous_delta: true   # constant-velocity prediction (imu:=false)
+      previous_delta_max_extrapolation_sec: 1.0
+      use_imu_preintegration: true       # overridden by launch arg imu:=true|false
+      imu_preintegration_use_base_frame_transform: false  # imu_link is axis-aligned with base_link
+      imu_accel_scale: 1.0               # sim IMU is in m/s^2
+      imu_dual_queue_enabled: true
+      # the sim lidar has no per-point time field -> deskew impossible
+      use_continuous_time_deskew: false
+      # --- frames / output ---
+      global_frame_id: map
+      odom_frame_id: odom
+      base_frame_id: base_link
+      publish_tf: false                  # no consumer; avoids TF clutter
+      enable_map_odom_tf: false
+      enable_timer_publishing: false
+      enable_debug: false
+      enable_reinitialization_request_output: true
+      enable_reinitialization_request_latch: true
+      path_max_poses: 100

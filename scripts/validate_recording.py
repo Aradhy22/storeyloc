@@ -111,8 +111,30 @@ def main():
     print('GT t range [%.2f, %.2f]; x range [%.2f, %.2f]; y range [%.2f, %.2f]; z range [%.3f, %.3f]' % (
         gt_t[0], gt_t[-1], gt[:, 1].min(), gt[:, 1].max(), gt[:, 2].min(), gt[:, 2].max(), gt_z.min(), gt_z.max()))
 
-    # ---- floors.csv
+    # ---- completeness: recording must have run to the end of the scenario
+    rl = os.path.join(out, 'record.log')
+    if os.path.exists(rl):
+        lines = [ln.strip() for ln in open(rl) if ln.strip()]
+        if not lines or not lines[-1].endswith('finished rc=0'):
+            fail('record.log does not end with "finished rc=0" (last line: %r)' % (lines[-1] if lines else ''))
+    exp = None
+    mp = os.path.join(out, 'meta.yaml')
+    if len(sys.argv) > 2 and sys.argv[2].startswith('--expected-duration='):
+        exp = float(sys.argv[2].split('=', 1)[1])
+    elif os.path.exists(mp):
+        for ln in open(mp):
+            if ln.startswith('expected_duration_s:'):
+                exp = float(ln.split(':', 1)[1])
     rows = list(csv.DictReader(open(os.path.join(out, 'floors.csv'))))
+    if exp:
+        fspan = float(rows[-1]['t']) - float(rows[0]['t'])
+        print('completeness: floors.csv span %.1f s vs expected scenario duration %.1f s' % (fspan, exp))
+        if fspan < exp - 3.0:
+            fail('recording truncated: floors.csv spans %.1f s but scenario lasts %.1f s' % (fspan, exp))
+    else:
+        print('completeness: no meta.yaml / --expected-duration, duration check skipped')
+
+    # ---- floors.csv
     print('--- floors.csv: %d rows ---' % len(rows))
     settle_end = max([float(r['t']) for r in rows if r['segment_type'] == 'settle'] + [gt_t[0]])
     print('settle (initial fly-in from spawn to scenario start pose) ends at t=%.2f s' % settle_end)
@@ -199,11 +221,11 @@ def main():
     post = it > settle_end + 0.5
     print('AFTER settle (t > %.2f): max |accel| %.2f, count |a|>30: %d, max gyro %.3f' % (
         settle_end + 0.5, an[post].max(), (an[post] > 30).sum(), wn[post].max()))
-    if (an[post] > 30).any():
-        fail('IMU |a| > 30 m/s^2 after settle: %d samples, first at t=%.3f, max %.1f' % (
-            (an[post] > 30).sum(), it[post][an[post] > 30][0], an[post].max()))
+    # strict: the whole bag (including the settle/soft-start phase) must be spike free
     if (an > 30).any():
-        print('first spikes (all in settle if t < %.2f):' % (settle_end + 0.5))
+        fail('IMU |a| > 30 m/s^2 somewhere in the bag: %d samples, first at t=%.3f, max %.1f (settle ends t=%.2f)' % (
+            (an > 30).sum(), it[an > 30][0], an.max(), settle_end))
+        print('first spikes:')
         for k in np.where(an > 30)[0][:5]:
             print('  spike t=%.3f |a|=%.1f' % (it[k], an[k]))
 

@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/float64.hpp"
@@ -17,20 +18,36 @@ public:
   {
     const auto scen = declare_parameter<std::string>("scenario_file", "");
     const auto bjson = declare_parameter<std::string>("building_json", "");
-    storeyloc::Params p;
-    p.settle_seconds = declare_parameter("settle_seconds", p.settle_seconds);
-    p.sensor_height = declare_parameter("sensor_height", p.sensor_height);
-    p.max_yaw_rate = declare_parameter("max_yaw_rate", p.max_yaw_rate);
-    p.step_bob_amplitude = declare_parameter("step_bob_amplitude", p.step_bob_amplitude);
-    p.step_frequency = declare_parameter("step_frequency", p.step_frequency);
-    p.cabin_max_speed = declare_parameter("cabin_max_speed", p.cabin_max_speed);
-    p.fillet_radius = declare_parameter("fillet_radius", p.fillet_radius);
-    const double rate = declare_parameter("setpoint_rate", 250.0);
-
-    traj_ = storeyloc::Trajectory::build(
-      storeyloc::loadScenario(scen), storeyloc::loadBuilding(bjson), p);
-    RCLCPP_INFO(get_logger(), "Trajectory duration %.1f s (incl. %.1f s settle)",
-      traj_.duration(), p.settle_seconds);
+    p_.settle_seconds = declare_parameter("settle_seconds", p_.settle_seconds);
+    p_.sensor_height = declare_parameter("sensor_height", p_.sensor_height);
+    p_.max_yaw_rate = declare_parameter("max_yaw_rate", p_.max_yaw_rate);
+    p_.step_bob_amplitude = declare_parameter("step_bob_amplitude", p_.step_bob_amplitude);
+    p_.step_frequency = declare_parameter("step_frequency", p_.step_frequency);
+    p_.cabin_max_speed = declare_parameter("cabin_max_speed", p_.cabin_max_speed);
+    p_.fillet_radius = declare_parameter("fillet_radius", p_.fillet_radius);
+    p_.settle_max_speed = declare_parameter("settle_max_speed", p_.settle_max_speed);
+    p_.settle_max_yaw_rate = declare_parameter("settle_max_yaw_rate", p_.settle_max_yaw_rate);
+    p_.settle_hold = declare_parameter("settle_hold", p_.settle_hold);
+    engage_seconds_ = declare_parameter("engage_seconds", 1.0);
+    rate_ = declare_parameter("setpoint_rate", 250.0);
+    scenario_ = storeyloc::loadScenario(scen);
+    building_ = storeyloc::loadBuilding(bjson);
+    // validate the scenario now (fail fast); rebuilt from the real initial pose later
+    {
+      auto pv = p_;
+      const auto tr = storeyloc::Trajectory::build(scenario_, building_, pv);
+      RCLCPP_INFO(get_logger(), "Scenario parsed OK (duration %.1f s with default settle)",
+        tr.duration());
+    }
+    odom_sub_ = create_subscription<nav_msgs::msg::Odometry>("/rig/odom", rclcpp::SensorDataQoS(),
+      [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {
+        if (have_odom_) {return;}
+        const auto & q = m->pose.pose.orientation;
+        init_x_ = m->pose.pose.position.x; init_y_ = m->pose.pose.position.y;
+        init_z_ = m->pose.pose.position.z;
+        init_yaw_ = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+        have_odom_ = true;
+      });
 
     px_ = create_publisher<Float64>("/rig/cmd/x", 10);
     py_ = create_publisher<Float64>("/rig/cmd/y", 10);
@@ -40,8 +57,8 @@ public:
     pstate_ = create_publisher<std_msgs::msg::String>("/scenario/state", 10);
     pdone_ = create_publisher<std_msgs::msg::Bool>("/scenario/done", rclcpp::QoS(1).transient_local().reliable());
 
-    timer_ = create_timer(std::chrono::duration<double>(1.0 / rate), [this]() {tick();});
-    state_div_ = static_cast<int>(std::max(1.0, std::round(rate / 50.0)));
+    timer_ = create_timer(std::chrono::duration<double>(1.0 / rate_), [this]() {tick();});
+    state_div_ = static_cast<int>(std::max(1.0, std::round(rate_ / 50.0)));
   }
 
 private:
@@ -49,10 +66,26 @@ private:
   {
     const auto now = get_clock()->now();
     if (now.nanoseconds() == 0 && get_parameter("use_sim_time").as_bool()) {return;}  // no /clock yet
-    if (!started_) {t0_ = now; started_ = true;}
+    auto pub = [](auto & pb, double v) {Float64 m; m.data = v; pb->publish(m);};
+    if (!started_) {
+      if (!have_odom_) {return;}  // wait for the first /rig/odom
+      if (!engaged_) {
+        engage_t0_ = now; engaged_ = true;
+        RCLCPP_INFO(get_logger(), "First odom: x=%.3f y=%.3f z=%.3f yaw=%.3f; holding it for %.1f s",
+          init_x_, init_y_, init_z_, init_yaw_, engage_seconds_);
+      }
+      // engage the joint controllers at the current pose before any motion
+      pub(px_, init_x_); pub(py_, init_y_); pub(pz_, init_z_); pub(pyaw_, init_yaw_);
+      pub(pcab_, 0.0);
+      if ((now - engage_t0_).seconds() < engage_seconds_) {return;}
+      p_.has_initial_pose = true;
+      p_.init_x = init_x_; p_.init_y = init_y_; p_.init_z = init_z_; p_.init_yaw = init_yaw_;
+      traj_ = storeyloc::Trajectory::build(scenario_, building_, p_);
+      RCLCPP_INFO(get_logger(), "Trajectory duration %.1f s (incl. soft settle)", traj_.duration());
+      t0_ = now; started_ = true;
+    }
     const double t = (now - t0_).seconds();
     const auto s = traj_.sample(t);
-    auto pub = [](auto & pb, double v) {Float64 m; m.data = v; pb->publish(m);};
     pub(px_, s.x); pub(py_, s.y); pub(pz_, s.z); pub(pyaw_, s.yaw); pub(pcab_, s.cab);
     if (++count_ % state_div_ == 0) {
       char buf[256];
@@ -67,6 +100,14 @@ private:
     }
   }
 
+  storeyloc::Params p_;
+  storeyloc::Scenario scenario_;
+  storeyloc::Building building_;
+  double rate_ = 250.0, engage_seconds_ = 1.0;
+  double init_x_ = 0, init_y_ = 0, init_z_ = 0, init_yaw_ = 0;
+  bool have_odom_ = false, engaged_ = false;
+  rclcpp::Time engage_t0_{0, 0, RCL_ROS_TIME};
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
   storeyloc::Trajectory traj_;
   rclcpp::Publisher<Float64>::SharedPtr px_, py_, pz_, pyaw_, pcab_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pstate_;

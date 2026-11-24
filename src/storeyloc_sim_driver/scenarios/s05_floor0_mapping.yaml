@@ -1,0 +1,21 @@
+# Floor-0 mapping pass: start at the east end of the corridor (inside the featureless section),
+# go west at 1.2 m/s peak, visit rooms in a different order than s01 (N0, S0, then S1 on the way
+# back east), look around inside each room by turning, finish back at the start (loop closure).
+# Doors on floor 0: N0 x=-8.42, S0 x=-16, S1 x=-8. Corridor y in [-1.4, 1.4], featureless x in [3, 19].
+start: {floor: 0, xy: [18.0, 0.0], yaw_deg: 180.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [-8.42, 0.0], speed: 1.2}
+  - walk: {to: [-8.42, 2.5], speed: 1.0}      # N0 room
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.42, 0.0], speed: 1.0}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, -2.5], speed: 1.0}     # S0 room
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-16.0, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, -2.5], speed: 1.0}      # S1 room
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - walk: {to: [18.0, 0.0], speed: 1.2}       # back east through the featureless section
+  - hold: {seconds: 2.0}

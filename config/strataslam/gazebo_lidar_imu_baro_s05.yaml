@@ -1,0 +1,68 @@
+# Gazebo three-floor tour: ground robot rig with a 3D LiDAR, the IMU and a barometer (no camera).
+# Based on strataslam_ros/profiles/ground_lidar.yaml.
+# Changes from the upstream template (ground_lidar.yaml) -- every value changed, and why:
+#  * sensors.lidar.topic: /points -> /lidar/points (our Gazebo gpu_lidar, 32 rings x 1024, 10 Hz, frame lidar_link).
+#    The cloud has NO per-point time field, so deskew stays `auto` (= off for this data). min_range 0.3->kept 0.5, max_range kept 50
+#    (sim lidar range is 0.3..100 m, the building is ~50x35 m).
+#  * sensors.imu.topic: /imu (unchanged name; 200 Hz, frame imu_link, mounted 0 0 0.1 on base_link).
+#  * sensors.imu.noise: densities converted from the SDF sensor noise (world.sdf, imu sensor, 200 Hz): discrete sigma
+#    accel 0.01 m/s^2, gyro 2e-4 rad/s  ->  density = sigma/sqrt(rate): accel 0.01/sqrt(200)=7.07e-4 m/s^2/sqrt(Hz),
+#    gyro 2e-4/sqrt(200)=1.41e-5 rad/s/sqrt(Hz). The sim configures no bias random walk, so the template random walks (nominal
+#    values) are kept as a conservative allowance for the filter.
+#  * sensors.barometer: enabled false -> true, topic /air_pressure (sensor_msgs/FluidPressure, Pa, 20 Hz, 1 Pa sigma noise in the SDF).
+#    reference_topic not set (no base station), temperature_k kept at 288.15 (the sim uses the standard atmosphere).
+#  * robot.platform: ground (as the template); base_frame base_link, odom_frame odom, map_frame map as the template.
+#  * Extrinsics are NOT in a StrataSLAM profile: the node reads them from /tf_static (base_link->lidar_link/imu_link/camera_link).
+#  * sensors.imu: enabled false -> true (template ground_lidar.yaml has it off), floor_changes: false as in
+#    ground_lidar_camera_imu.yaml (the IMU gives gravity only; the elevator is detected through the barometer + LiDAR heights).
+#  * camera disabled (lidar+imu+baro run).
+strataslam:
+  version: 1
+
+robot:
+  platform: ground
+  base_frame: base_link
+  odom_frame: odom
+  map_frame: map
+
+sensors:
+  camera:
+    enabled: false
+  lidar:
+    enabled: true
+    topic: /lidar/points
+    type: 3d
+    min_range: 0.5
+    max_range: 50.0
+    deskew: auto
+  imu:
+    enabled: true
+    topic: /imu
+    floor_changes: false
+    noise:
+      accel_noise_density: 7.07e-4   # 0.01 / sqrt(200)
+      gyro_noise_density: 1.41e-5    # 2e-4 / sqrt(200)
+      accel_random_walk: 3.0e-3
+      gyro_random_walk: 2.0e-5
+  barometer:
+    enabled: true
+    topic: /air_pressure
+    temperature_k: 288.15
+  external_odometry:
+    enabled: false
+
+fusion:
+  odometry_from: auto
+  loop_closure_from: auto
+  colorize_cloud: false
+
+multifloor:
+  mode: floors
+  floor_height_prior: null
+
+output:
+  map_dir: ~/major_slam_ws/data/maps/s05_lidar_imu_baro
+
+runtime:
+  seed: 42
+  threads: 0

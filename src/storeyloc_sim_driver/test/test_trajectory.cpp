@@ -193,3 +193,45 @@ int main(int argc, char ** argv)
   testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+TEST(Trajectory, SoftSettleFromInitialPose)
+{
+  Params p;
+  p.has_initial_pose = true;
+  p.init_x = 0.0; p.init_y = 0.0; p.init_z = 0.0; p.init_yaw = 0.0;
+  Scenario sc;
+  sc.start.floor = 0; sc.start.x = -18.0; sc.start.y = 2.0; sc.start.yaw_deg = 170.0;
+  Segment h; h.type = Segment::HOLD; h.seconds = 1.0;
+  sc.segments.push_back(h);
+  const auto tr = Trajectory::build(sc, building(), p);
+  const Sample s0 = tr.sample(0.0);
+  EXPECT_NEAR(s0.x, 0.0, 1e-9);
+  EXPECT_NEAR(s0.y, 0.0, 1e-9);
+  EXPECT_NEAR(s0.z, 0.0, 1e-9);
+  EXPECT_NEAR(s0.yaw, 0.0, 1e-9);
+  EXPECT_EQ(s0.type, "settle");
+  const double dt = 1e-3;
+  const double settle_end = tr.duration() - 1.0;  // trailing 1 s user hold
+  double vmax = 0, wmax = 0, max_dv = 0, vprev = 0;
+  Sample a = tr.sample(0);
+  double pv[3] = {0, 0, 0};
+  for (double t = dt; t < settle_end; t += dt) {
+    const Sample b = tr.sample(t);
+    EXPECT_EQ(b.type, "settle");
+    const double v[3] = {(b.x - a.x) / dt, (b.y - a.y) / dt, (b.z - a.z) / dt};
+    vmax = std::max(vmax, std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    wmax = std::max(wmax, std::fabs(b.yaw - a.yaw) / dt);
+    for (int k = 0; k < 3; ++k) {max_dv = std::max(max_dv, std::fabs(v[k] - pv[k]));}
+    for (int k = 0; k < 3; ++k) {pv[k] = v[k];}
+    a = b;
+  }
+  (void)vprev;
+  EXPECT_LE(vmax, p.settle_max_speed * 1.01);
+  EXPECT_LE(wmax, p.settle_max_yaw_rate * 1.01);
+  EXPECT_LT(max_dv, 1e-3);  // < 1 m/s^2
+  const Sample e = tr.sample(settle_end + 0.5);
+  EXPECT_NEAR(e.x, -18.0, 1e-6);
+  EXPECT_NEAR(e.y, 2.0, 1e-6);
+  EXPECT_NEAR(e.z, 1.0, 1e-6);
+  EXPECT_NEAR(e.yaw, 170.0 * kPi / 180.0, 1e-6);
+}

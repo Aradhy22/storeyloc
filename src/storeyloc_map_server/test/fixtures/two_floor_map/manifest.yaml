@@ -1,0 +1,11 @@
+strataslam_version: 0.2.0
+format_version: 1
+profile: profile.yaml
+transitions: transitions.yaml
+floors:
+  - id: 0
+    dir: floor_000
+    keyframes: 2
+  - id: 1
+    dir: floor_001
+    keyframes: 1

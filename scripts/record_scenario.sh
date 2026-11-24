@@ -11,10 +11,8 @@ WORLD=$1; SCEN=$(readlink -f "$2"); OUT=$(mkdir -p "$3" && readlink -f "$3")
 WS=$(cd "$(dirname "$0")/.." && pwd)
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-84}
 export GZ_PARTITION=${GZ_PARTITION:-rec}
-# localhost-only networking so Wi-Fi / IP changes cannot break DDS or Gazebo transport
-export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-export GZ_IP=127.0.0.1
-unset ROS_LOCALHOST_ONLY
+# loopback-only networking (DDS + gz-transport) so Wi-Fi / IP changes cannot stall recording
+source "$WS/scripts/env_localhost.sh"
 # ROS setup scripts reference unset vars
 set +u
 source /opt/ros/jazzy/setup.bash
@@ -80,6 +78,8 @@ if [ -n "$pre" ]; then echo "ERROR: gz sim already running in GZ_PARTITION=$GZ_P
 nodes=$(timeout 20 ros2 node list --no-daemon 2>/dev/null | grep -v '^$' || true)
 if [ -n "$nodes" ]; then echo "ERROR: ROS nodes already visible on ROS_DOMAIN_ID=$ROS_DOMAIN_ID:" >&2; echo "$nodes" >&2; CLEANED=1; exit 7; fi
 
+DUR0=$(ros2 run storeyloc_sim_driver trajectory_info "$SCEN" "$BJSON" 2>/dev/null | awk '/duration_s/{print $2}')
+printf 'scenario: %s\nworld: %s\nexpected_duration_s: %s\n' "$SCEN" "$WORLD" "${DUR0:-0}" > "$OUT/meta.yaml"
 log "world=$WORLD scenario=$SCEN out=$OUT domain=$ROS_DOMAIN_ID partition=$GZ_PARTITION"
 ros2 launch storeyloc_sim sim.launch.py world:="$WORLD" headless:=true >"$OUT/sim.log" 2>&1 &
 SIM_PID=$!

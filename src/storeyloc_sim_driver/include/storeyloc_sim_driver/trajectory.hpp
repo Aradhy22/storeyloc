@@ -51,6 +51,15 @@ struct Params
   double fillet_radius = 0.8;       // m, corner rounding on stairs paths
   double default_walk_speed = 1.0;
   double default_stairs_speed = 0.5;
+  // Soft start: if has_initial_pose, the settle segment is a min-jerk move from the
+  // initial pose to the scenario start pose (speed/yaw-rate limited, at least
+  // settle_seconds long) followed by settle_hold seconds of rest. Otherwise the
+  // trajectory starts at the start pose with a plain settle_seconds hold.
+  bool has_initial_pose = false;
+  double init_x = 0.0, init_y = 0.0, init_z = 0.0, init_yaw = 0.0;
+  double settle_max_speed = 0.5;     // m/s, peak
+  double settle_max_yaw_rate = 0.5;  // rad/s, peak
+  double settle_hold = 2.0;          // s, rest at the start pose after the move
 };
 
 struct Sample

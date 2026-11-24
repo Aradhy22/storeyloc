@@ -24,7 +24,7 @@ target_link_libraries(storeyloc_trajectory PUBLIC yaml-cpp nlohmann_json::nlohma
 
 add_executable(scenario_driver src/scenario_driver.cpp)
 target_link_libraries(scenario_driver storeyloc_trajectory)
-ament_target_dependencies(scenario_driver rclcpp std_msgs)
+ament_target_dependencies(scenario_driver rclcpp std_msgs nav_msgs)
 
 add_executable(gt_recorder src/gt_recorder.cpp)
 target_link_libraries(gt_recorder nlohmann_json::nlohmann_json)

@@ -1,0 +1,10 @@
+transitions:
+  - type: stairs
+    from: 0
+    to: 1
+    kf_before: 1
+    kf_after: 2
+    delta_z: 3.0
+    covariance: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]
+    continuous_tracking: true
+    relative: [0, 1, 0, 3.0]

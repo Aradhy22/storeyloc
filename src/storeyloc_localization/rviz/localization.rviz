@@ -1,0 +1,102 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 50
+      Color: 160; 160; 164
+      Alpha: 0.3
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Map
+      Enabled: true
+      Topic:
+        Value: /viz/map
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        History Policy: Keep Last
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: AxisColor
+      Axis: Z
+      Autocompute Value Bounds: false
+      Min Value: -0.2
+      Max Value: 3.4
+      Alpha: 0.35
+      Decay Time: 0
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Live LiDAR scan (at estimated pose)
+      Enabled: true
+      Topic:
+        Value: /lidar/points
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+        History Policy: Keep Last
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 255; 200; 0
+      Alpha: 1
+      Decay Time: 0
+    - Class: rviz_default_plugins/Path
+      Name: Ground truth path
+      Enabled: true
+      Topic:
+        Value: /viz/gt_path
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Color: 239; 41; 41
+      Line Style: Billboards
+      Line Width: 0.08
+      Alpha: 1
+    - Class: rviz_default_plugins/Path
+      Name: Estimated path (lidar_localization)
+      Enabled: true
+      Topic:
+        Value: /viz/est_path
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Color: 0; 255; 80
+      Line Style: Billboards
+      Line Width: 0.05
+      Alpha: 1
+    - Class: rviz_default_plugins/Axes
+      Name: Estimated base_link
+      Enabled: true
+      Reference Frame: base_link
+      Length: 1
+      Radius: 0.08
+    - Class: rviz_default_plugins/Marker
+      Name: Error readout
+      Enabled: true
+      Topic:
+        Value: /viz/error
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+  Global Options:
+    Fixed Frame: map
+    Background Color: 30; 30; 36
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Interact
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 45
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Pitch: 1.0
+      Yaw: -1.5708
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1600
+  Height: 950

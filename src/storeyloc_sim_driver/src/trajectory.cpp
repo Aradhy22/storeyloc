@@ -252,7 +252,27 @@ Trajectory Trajectory::build(const Scenario & sc, const Building & b, const Para
   bd.cur.yaw = sc.start.yaw_deg * kPi / 180.0;
   bd.cur.z = bd.floorZ(sc.start.floor);
   bd.cur.cab = bd.cabCmd(0);  // cabin starts at its bottom position (cmd 0)
-  bd.hold(p.settle_seconds);
+  if (p.has_initial_pose) {
+    const auto a = bd.cur;  // scenario start pose
+    Trajectory::Pose s0 = a;
+    s0.x = p.init_x; s0.y = p.init_y; s0.z = p.init_z; s0.yaw = p.init_yaw;
+    const double dx = a.x - s0.x, dy = a.y - s0.y, dz = a.z - s0.z;
+    const double dyaw = wrapPi(a.yaw - s0.yaw);
+    const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const double T = std::max({p.settle_seconds, kPeak * dist / p.settle_max_speed,
+        kPeak * std::fabs(dyaw) / p.settle_max_yaw_rate});
+    bd.cur = s0;
+    bd.add(T, [s0, dx, dy, dz, dyaw, T](double tau) {
+        auto q = s0; const double m = minjerk(tau / T);
+        q.x = s0.x + dx * m; q.y = s0.y + dy * m; q.z = s0.z + dz * m;
+        q.yaw = s0.yaw + dyaw * m; return q;
+      }, bd.floor, false);
+    bd.cur = a;
+    bd.cur.yaw = s0.yaw + dyaw;
+    bd.hold(p.settle_hold);
+  } else {
+    bd.hold(p.settle_seconds);
+  }
   for (size_t i = 0; i < sc.segments.size(); ++i) {
     const auto & sg = sc.segments[i];
     bd.seg = static_cast<int>(i);

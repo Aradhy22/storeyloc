@@ -11,6 +11,14 @@ ROS 2 Jazzy workspace for multi-storey LiDAR SLAM and localization, built on pin
 - `docker/` - `Dockerfile`, `compose.yaml`
 - `docs/PROJECT_PLAN.md` - project plan: see [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
+## Results so far (simulation, real runs)
+
+| Phase | What | Headline | Details |
+|---|---|---|---|
+| 0 | Workspace, pinned sources, Docker, CI | 577 tests, 0 failures (native, Docker, fresh clone) | [phase0.md](docs/results/phase0.md) |
+| 1 | Multi-floor Gazebo building + recordings; StrataSLAM baseline | 3/3 floors, return to floor 0 recognised; ATE 0.31 m; stairs misclassified | [phase1.md](docs/results/phase1.md) |
+| 2 | Localization inside a saved StrataSLAM map (new C++ map server + lidar_localization_ros2) | **1.7 cm ATE on a separate run** (featureless corridor 1.4 cm); target was < 10 cm | [phase2.md](docs/results/phase2.md) |
+
 ## Quickstart (native, Ubuntu 24.04 + ROS 2 Jazzy)
 
 ```bash
