@@ -46,4 +46,6 @@ if(BUILD_TESTING)
     FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/two_floor_map")
 endif()
 
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(PCL Eigen3 yaml-cpp)
 ament_package()

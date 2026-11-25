@@ -1,0 +1,370 @@
+diff --git a/strataslam_core/include/strataslam/floors/floor_manager.hpp b/strataslam_core/include/strataslam/floors/floor_manager.hpp
+index 7c491b7..7ceb61f 100644
+--- a/strataslam_core/include/strataslam/floors/floor_manager.hpp
++++ b/strataslam_core/include/strataslam/floors/floor_manager.hpp
+@@ -43,6 +43,10 @@ struct FloorManagerConfig {
+   double elevator_baro_min = 1.0;  ///< m, barometric change that identifies an elevator
+   double elevator_static_ratio =
+       0.5;                           ///< odometry change must be below this x the barometric change
++  /// m. Stairs or a ramp whose odometric height change differs from the barometer's by more than
++  /// this (the odometry lost its z in a narrow stairwell: restarts, degenerate registration) take
++  /// the barometer's height change.
++  double stairs_baro_tolerance = 0.30;
+   double ramp_max_slope_deg = 15.0;  ///< stairs are steeper, ramps gentler
+   double slope_window_m = 1.0;       ///< horizontal run over which slopes are measured
+   double aerial_max_horizontal =
+@@ -94,6 +98,12 @@ struct FloorEvent {
+   /// includes `reset_dz`; the frontend should only restart (empty map), without shifting its z.
+   bool needs_frontend_reset = false;
+   double reset_dz = 0;
++  /// Stairs or ramp whose `delta_z` is the barometer's, the odometry having lost its height: the
++  /// relative pose of the transition uses it (the frontend is not restarted).
++  bool dz_from_baro = false;
++  /// With `dz_from_baro`: how far above the floor level the climb had begun when it was seen (m);
++  /// the climb measured from the keyframe at the departure is `delta_z` less this.
++  double climb_before = 0;
+   /// TransitionStarted: the height change was seen by the barometer/IMU but not by the odometry, so
+   /// the frontend should restart now to avoid matching the old floor's (possibly identical) map.
+   bool vertical_unobserved = false;
+@@ -171,6 +181,8 @@ class FloorManager {
+   struct Acc {
+     Timestamp t0 = 0;
+     double alt0 = 0, baro0 = 0;
++    double alt_ref_old = 0;  ///< the odometry's reference 8 s before the departure (gentle starts)
++    double alt_dep = 0;  ///< the altitude when the departure was seen (alt0 is the reference before)
+     bool had_baro = false;
+     double s_h = 0;
+     double s_h_open = 0;  ///< m, the part of s_h out of confined spaces
+@@ -242,6 +254,9 @@ class FloorManager {
+   bool vertical_hidden_ = false;  // the last tracked samples did not observe the vertical
+   // OnFloor reference
+   double ref_alt_ = 0;
++  /// (stamp, ref_alt_, baro_ref_) while on a floor, last 10 s: the slow reference trackers follow
++  /// the first metres of a gentle climb, so a departure measures from the reference of 8 s before.
++  std::deque<std::tuple<Timestamp, double, double>> ref_hist_;
+   std::optional<double> baro_ref_;
+   // vertical speed estimation
+   std::deque<std::pair<Timestamp, double>> alt_hist_;
+diff --git a/strataslam_core/src/floor_manager.cpp b/strataslam_core/src/floor_manager.cpp
+index e6cdea7..a2138ed 100644
+--- a/strataslam_core/src/floor_manager.cpp
++++ b/strataslam_core/src/floor_manager.cpp
+@@ -300,10 +300,13 @@ double FloorManager::median_slope() const {
+ FloorEvent FloorManager::close_transition(const FloorSample& s, bool plateau) {
+   FloorEvent ev;
+   const double dz_odom = altitude_ - acc_.alt0;
++  // The odometry's climb from the same reference as the barometer's (8 s before the departure): the
++  // two are compared with each other below, not with the level the drift has put the floor at.
++  const double dz_odom_cmp = altitude_ - acc_.alt_ref_old;
+   const bool have_baro = acc_.had_baro && s.baro_height.has_value() && baro_ref_.has_value();
+   const double dz_baro = have_baro ? (*s.baro_height - acc_.baro0) : 0.0;
+   const bool elevator_baro = have_baro && std::abs(dz_baro) >= cfg_.elevator_baro_min &&
+-                             std::abs(dz_odom) < cfg_.elevator_static_ratio * std::abs(dz_baro);
++                             std::abs(dz_odom_cmp) < cfg_.elevator_static_ratio * std::abs(dz_baro);
+   // Without a barometer: the IMU's double-integrated vertical motion, with the odometry static.
+   const double dz_imu = acc_.unobserved && !have_baro
+                             ? imu_delta_z(acc_.imu_onset, acc_.imu_end ? acc_.imu_end : s.stamp)
+@@ -339,6 +342,20 @@ FloorEvent FloorManager::close_transition(const FloorSample& s, bool plateau) {
+     type = slope < std::tan(cfg_.ramp_max_slope_deg * M_PI / 180.0) ? TransitionType::Ramp
+                                                                     : TransitionType::Stairs;
+     ev.continuous_tracking = true;
++    // The odometry's z is unreliable in a narrow stairwell (degenerate registration, tracking lost
++    // and restarted on the flights): the barometer measured the same climb. Its height change
++    // replaces the odometry's when they disagree, and the altitude continues from it.
++    if (have_baro && std::abs(dz_baro) >= cfg_.elevator_baro_min &&
++        std::abs(dz_baro - dz_odom_cmp) > cfg_.stairs_baro_tolerance) {
++      dz = dz_baro;
++      altitude_offset_ += dz - dz_odom_cmp;
++      altitude_ += dz - dz_odom_cmp;
++      ev.dz_from_baro = true;
++      ev.climb_before = acc_.alt_dep - acc_.alt_ref_old;
++      ev.needs_frontend_reset = true;  // as an elevator: the odometry restarts from the measured height
++      ev.reset_dz = dz - dz_odom_cmp;
++      settle_until_ = s.stamp + static_cast<Timestamp>(30.0e9);
++    }
+   }
+   // A forced close (the odometry never calmed down) whose height is not a whole number of floors is
+   // terrain, not a floor: stay on this floor instead of opening a level at an arbitrary altitude.
+@@ -545,13 +562,29 @@ FloorEvent FloorManager::update_on_floor(const FloorSample& s, const Motion& m)
+     az_over_since_ = 0;
+     state_ = FloorState::InTransition;
+     near_level_ = -1;
++    // The references follow the odometry and the barometer with a 5 s time constant: on stairs
++    // that start gently (0.1 m/s) they have already risen 0.1-0.2 m when the departure is seen,
++    // and the barometric climb was measured that much too short. The barometer's reference is taken
++    // from 8 s before instead; the odometry's keeps the current one (it holds the floor's drift:
++    // a new level is placed by the climb, not by the drifted altitude, audit AUD-007).
++    const double alt0_now = ref_alt_;
++    double ref0 = ref_alt_, baro0 = baro_ref_.value_or(0.0);
++    for (const auto& h : ref_hist_)
++      if (s.stamp - std::get<0>(h) <= 8'000'000'000) {
++        ref0 = std::get<1>(h);
++        baro0 = std::get<2>(h);
++        break;
++      }
++    ref_hist_.clear();
+     acc_ = Acc();
+     run_win_.clear();
+     acc_.t0 = s.stamp;
+-    acc_.alt0 = ref_alt_;
++    acc_.alt0 = alt0_now;  // the odometry's reference as it was (it carries the floor's drift)
++    acc_.alt_ref_old = ref0;
++    acc_.alt_dep = altitude_;
+     acc_.ground0 = ground_floor_;
+     acc_.had_baro = baro_ref_.has_value() && s.baro_height.has_value();
+-    acc_.baro0 = baro_ref_.value_or(0.0);
++    acc_.baro0 = baro0;
+     acc_.last_pos = s.position;
+     acc_.profile.push_back({0.0, altitude_});
+     acc_.unobserved = !odom_departure;
+@@ -570,6 +603,9 @@ FloorEvent FloorManager::update_on_floor(const FloorSample& s, const Motion& m)
+   }
+   last_ref_stamp_ = s.stamp;
+   if (s.baro_height && baro_ref_) *baro_ref_ += 0.02 * (*s.baro_height - *baro_ref_);
++  ref_hist_.emplace_back(s.stamp, ref_alt_, baro_ref_.value_or(0.0));
++  while (ref_hist_.size() > 1 && s.stamp - std::get<0>(ref_hist_.front()) > 10'000'000'000)
++    ref_hist_.pop_front();
+   // Accelerometer bias along the vertical: slow mean while nothing is accelerating.
+   if (s.imu_vertical_accel && std::abs(az_mean(s.stamp, 1.0)) < 0.1)
+     az_bias_ += 0.002 * (*s.imu_vertical_accel - az_bias_);
+diff --git a/strataslam_core/src/fusion.cpp b/strataslam_core/src/fusion.cpp
+index 805124e..09a7c74 100644
+--- a/strataslam_core/src/fusion.cpp
++++ b/strataslam_core/src/fusion.cpp
+@@ -168,8 +168,11 @@ void add_transition_constraints(FusionContext& c) {
+           h.label = label;
+           h.a = t.from;
+           h.b = t.to;
+-          h.dz = *t.delta_z - ka->t.z() +
+-                 kb->t.z();  // frame origins: dz between kf bases corrected to the frames
++          // Frame origins: kb is `delta_z` above ka, so fb.z - fa.z = delta_z + ka.z - kb.z (the
++          // same as the relative constraint above: T_fa_fb = T_fa_kfa * Z_rel * T_fb_kfb^-1). The
++          // signs were reversed: a floor entered at a keyframe above its origin (floor 0 reached
++          // again at z = 1 m after the first keyframe) was placed 2 x that height off.
++          h.dz = *t.delta_z + ka->t.z() - kb->t.z();
+           h.sigma = std::sqrt(std::max(t.covariance(3, 3), 0.05 * 0.05));
+           cons.push_back(h);
+           height_constrained.insert({t.from, t.to});
+@@ -178,6 +181,24 @@ void add_transition_constraints(FusionContext& c) {
+         }
+         cons.push_back(c);
+       }
++    } else if (t.delta_z && t.relative && t.type != TransitionType::Unknown) {
++      // A tracking gap during the climb (lost and restarted on the stairs): x, y and yaw across
++      // the gap are not trusted (the constraint on them was rejected as an outlier), but the
++      // height of the climb is (the barometer's, patch 0001): a height constraint only, the
++      // relative z being the climb from the keyframe before it.
++      const KeyframeRecord *ka = find_keyframe(map, t.from, t.kf_before),
++                           *kb = find_keyframe(map, t.to, t.kf_after);
++      if (ka && kb) {
++        Constraint h;
++        h.kind = Constraint::Kind::BaroHeight;
++        h.label = label;
++        h.a = t.from;
++        h.b = t.to;
++        h.dz = (*t.relative)[3] + ka->t.z() - kb->t.z();
++        h.sigma = std::sqrt(std::max(t.covariance(3, 3), 0.05 * 0.05));
++        cons.push_back(h);
++        height_constrained.insert({t.from, t.to});
++      }
+     } else if (t.delta_z) {
+       res.warnings.push_back("transition " + label +
+                              ": no relative pose (unobservable change); needs anchors");
+diff --git a/strataslam_core/src/slam_system.cpp b/strataslam_core/src/slam_system.cpp
+index 2aacc2e..d5ca772 100644
+--- a/strataslam_core/src/slam_system.cpp
++++ b/strataslam_core/src/slam_system.cpp
+@@ -112,6 +112,14 @@ struct SlamSystem::Impl {
+   // Last pose the frontend tracked as Good: a loss is usually preceded by a few Degraded frames
+   // whose pose (in particular the attitude) is the least reliable one to restart from.
+   std::optional<std::pair<Timestamp, gtsam::Pose3>> last_good;
++  // The Good poses of the last 2 s: the speed the body had when a loss began.
++  std::deque<std::pair<Timestamp, gtsam::Pose3>> good_hist;
++  void note_good(Timestamp stamp, const gtsam::Pose3& pose) {
++    last_good = {stamp, pose};
++    good_hist.emplace_back(stamp, pose);
++    while (good_hist.size() > 1 && stamp - good_hist.front().first > 2'000'000'000)
++      good_hist.pop_front();
++  }
+   Timestamp last_pose_stamp = 0;  // of last_pose
+   Timestamp restart_stamp = 0;    // of the frame the frontend was last restarted at
+   Timestamp frame_stamp = 0;      // of the frame being processed
+@@ -162,6 +170,7 @@ struct SlamSystem::Impl {
+     TransitionType type = TransitionType::Unknown;
+     FloorId from = 0, to = 0;
+     double dz = 0;
++    double dz_rel = 0;  ///< the climb from the keyframe before it, when `dz_from_sensor`
+     bool continuous = false;
+     bool dz_from_sensor =
+         false;  ///< the odometry did not see the height change: use `dz` in the relative pose
+@@ -1005,7 +1014,7 @@ struct SlamSystem::Impl {
+                                    .between(yaw_frame(first_on_new_floor.T_odom_base));
+       const auto R = rel.rotation().matrix();
+       t.relative = std::array<double, 4>{std::atan2(R(1, 0), R(0, 0)), rel.x(), rel.y(),
+-                                         open_tr.dz_from_sensor ? open_tr.dz : rel.z()};
++                                         open_tr.dz_from_sensor ? open_tr.dz_rel : rel.z()};
+     }
+     transitions.push_back(t);
+     open_tr.active = false;
+@@ -1608,7 +1617,8 @@ struct SlamSystem::Impl {
+   /// backend's correction, is not compensated in the manager, so the altitude moves by it.
+   /// `rebase_dz` raises it too, as a height the manager has already counted (a ride the IMU or the
+   /// barometer measured): the altitude stays, and the odometry's z is the height again.
+-  void restart_frontend(double climb_dz = 0.0, bool level = true, double rebase_dz = 0.0) {
++  void restart_frontend(double climb_dz = 0.0, bool level = true, double rebase_dz = 0.0,
++                        const Eigen::Vector3d& advance_base = Eigen::Vector3d::Zero()) {
+     if (!odom_fe || !last_pose) return;
+     gtsam::Pose3 start = corrected_last_pose();
+     if (const auto turn = gyro_turn(last_pose_stamp, frame_stamp)) {
+@@ -1623,7 +1633,8 @@ struct SlamSystem::Impl {
+     const gtsam::Pose3 corrected = level ? relevel(start, !mgr.in_observed_transition()) : start;
+     mgr.odometry_rebased(corrected.z() - last_pose->z() + rebase_dz);
+     const gtsam::Pose3 restart(corrected.rotation(),
+-                               corrected.translation() + gtsam::Point3(0, 0, climb_dz + rebase_dz));
++                               corrected.translation() + gtsam::Point3(0, 0, climb_dz + rebase_dz) +
++                                   corrected.rotation().matrix() * advance_base);
+     odom_fe->reset(restart);
+     held_drift = heading_drift();
+     heading_obs.clear();  // another frame
+@@ -1689,7 +1700,22 @@ struct SlamSystem::Impl {
+         blind_since = last_good->first;
+       }
+       // Lost in the middle of stairs or a ramp: the climb did not stop while the camera was blind.
+-      restart_frontend(mgr.climb_rate() * (stamp - blind_since) * 1e-9);
++      // The same for the horizontal run: the body kept the speed it had (stairs: ~0.5 m/s, 2-3 s
++      // blind in a degenerate stairwell), and the new session otherwise starts that far behind
++      // (a floor then placed 2 m off). Capped at 3 s of it.
++      Eigen::Vector3d advance = Eigen::Vector3d::Zero();
++      if (mgr.in_observed_transition() && last_good && good_hist.size() > 1) {
++        const auto& old = good_hist.front();
++        const double span = (last_good->first - old.first) * 1e-9;
++        if (span >= 0.5) {
++          Eigen::Vector3d v = (last_good->second.translation() - old.second.translation()) / span;
++          v.z() = 0.0;
++          advance = last_good->second.rotation().inverse().matrix() * v *
++                    std::min(3.0, (stamp - blind_since) * 1e-9);
++          advance.z() = 0.0;
++        }
++      }
++      restart_frontend(mgr.climb_rate() * (stamp - blind_since) * 1e-9, true, 0.0, advance);
+       last_kf.reset();
+       last_kf_pose.reset();
+       ++session;
+@@ -1811,8 +1837,9 @@ struct SlamSystem::Impl {
+     open_tr.from = ev.from;
+     open_tr.to = ev.to;
+     open_tr.dz = ev.delta_z;
++    open_tr.dz_rel = ev.delta_z - ev.climb_before;
+     open_tr.continuous = ev.continuous_tracking;
+-    open_tr.dz_from_sensor = ev.needs_frontend_reset;
++    open_tr.dz_from_sensor = ev.needs_frontend_reset || ev.dz_from_baro;
+     if (last_kf_on_floor.count(ev.from)) open_tr.kf_before = last_kf_on_floor[ev.from];
+     // Returning to a floor that already has keyframes: link with a weak factor in its own graph.
+     if (last_kf_on_floor.count(ev.to)) bridge_from = last_kf_on_floor[ev.to];
+@@ -1961,6 +1988,28 @@ struct SlamSystem::Impl {
+     if (ev.kind != FloorEvent::Kind::None) on_floor_event(ev);
+   }
+ 
++  // (stamp, odometry z, barometric height) of the last 3 s of tracked scans.
++  std::deque<std::tuple<Timestamp, double, double>> zbaro_hist;
++
++  /// A scan that sees a confined space is taken for an elevator cabin, where the odometry sees the
++  /// cabin still while the barometer reads the ride, and its height is not used. A narrow stairwell
++  /// is confined too (95 % of its points within 3 m) but the odometry follows the climb there: over
++  /// the last 3 s the barometer changed by 0.25 m or more and the odometry's z by the same within
++  /// 30 %, which a cabin never does (its odometry z stays put). Then the height is observed.
++  bool stairwell_height_agrees(const FrontendResult& r, Timestamp stamp) {
++    if (!baro_h || !r.valid) {
++      zbaro_hist.clear();
++      return false;
++    }
++    zbaro_hist.emplace_back(stamp, r.T_odom_base.z(), *baro_h);
++    while (zbaro_hist.size() > 1 && stamp - std::get<0>(zbaro_hist.front()) > 3'000'000'000)
++      zbaro_hist.pop_front();
++    const auto& a = zbaro_hist.front();
++    if ((stamp - std::get<0>(a)) * 1e-9 < 2.5) return false;
++    const double db = *baro_h - std::get<2>(a), dz = r.T_odom_base.z() - std::get<1>(a);
++    return std::abs(db) >= 0.25 && std::abs(dz - db) < 0.3 * std::abs(db);
++  }
++
+   void feed_manager(const FrontendResult& r, Timestamp stamp) {
+     // `multifloor.enabled: false`: one level, the floor manager never leaves floor 0 (an outdoor
+     // drive has slopes, not floors). A tracking loss still splits sessions (handle_lost).
+@@ -1969,7 +2018,7 @@ struct SlamSystem::Impl {
+     FloorSample fs;
+     fs.stamp = stamp;
+     fs.tracking_ok = r.valid;
+-    fs.vertical_observed = !r.confined;
++    fs.vertical_observed = !r.confined || stairwell_height_agrees(r, stamp);
+     if (r.valid) {
+       fs.position = r.T_odom_base.translation();
+       fs.up_axis = Eigen::Vector3d(r.T_odom_base.rotation().matrix().col(2));
+@@ -2072,7 +2121,7 @@ void SlamSystem::add_rgbd(const RgbdFrame& f) {
+   s.lost_since = 0;
+   s.last_pose = r.T_odom_base;
+   s.last_pose_stamp = f.stamp;
+-  if (r.quality.state == TrackingState::Good) s.last_good = {f.stamp, r.T_odom_base};
++  if (r.quality.state == TrackingState::Good) s.note_good(f.stamp, r.T_odom_base);
+   s.learn_imu_mounting(r, f.stamp);
+   s.feed_manager(r, f.stamp);
+   if (r.is_keyframe) {
+@@ -2165,7 +2214,7 @@ void SlamSystem::add_lidar(const LidarScan& scan) {
+   s.lost_since = 0;
+   s.last_pose = r.T_odom_base;
+   s.last_pose_stamp = scan.stamp;
+-  if (r.quality.state == TrackingState::Good) s.last_good = {scan.stamp, r.T_odom_base};
++  if (r.quality.state == TrackingState::Good) s.note_good(scan.stamp, r.T_odom_base);
+   s.learn_imu_mounting(r, scan.stamp);
+   s.feed_manager(r, scan.stamp);
+   // Also in a confined scan: a sensor put on the floor sees only what is near (a recorded walk:
+diff --git a/strataslam_core/test/fusion_test.cpp b/strataslam_core/test/fusion_test.cpp
+index 3dc69c0..425520b 100644
+--- a/strataslam_core/test/fusion_test.cpp
++++ b/strataslam_core/test/fusion_test.cpp
+@@ -203,6 +203,46 @@ TEST(Fusion, ElevatorHeightComesFromTheBarometerFactor) {
+               2e-3);
+ }
+ 
++// The barometric height of a transition is the height of the arrival keyframe above the departure
++// keyframe in the world: fb.z - fa.z = delta_z + ka.z - kb.z (the same as T_fa_fb = T_fa_kfa *
++// Z_rel * T_fb_kfb^-1 for the relative pose). The keyframes here are NOT at their floor's origin
++// height (ka 1.2 m above floor 0's origin, kb 0.2 m above floor 1's), which is what tells the signs
++// apart (the first version had them reversed and placed floor 1 at 1.0 m instead of 3.0 m).
++TEST(Fusion, ABarometricHeightIsAppliedBetweenTheKeyframesNotTheFrameOrigins) {
++  const Pose4 floor1(0.4, Vector3d(1, 2, 3.0));  // truth: floor 1's origin 3 m above floor 0's
++  const Pose4 ka(0.0, Vector3d(1.0, 0.0, 1.2)), kb(0.2, Vector3d(0.5, 0.5, 0.2));
++  MapData map;
++  for (int f = 0; f < 2; ++f) {
++    FloorData fd;
++    fd.metadata.id = f;
++    fd.metadata.altitude_m = 3.0 * f;
++    const Pose4& k = f == 0 ? ka : kb;
++    KeyframeRecord kr;
++    kr.id = static_cast<KeyframeId>(f == 0 ? 1 : 10);
++    kr.t = k.translation();
++    kr.q = Eigen::Quaterniond(Eigen::AngleAxisd(k.theta(), Vector3d::UnitZ()));
++    fd.keyframes.push_back(kr);
++    map.floors.push_back(fd);
++  }
++  const Pose4 rel = ka.between(floor1 * kb);  // the arrival keyframe seen from the departure one
++  TransitionRecord t;
++  t.type = TransitionType::Elevator;
++  t.from = 0;
++  t.to = 1;
++  t.kf_before = 1;
++  t.kf_after = 10;
++  t.relative = std::array<double, 4>{rel.theta(), rel.translation().x(), rel.translation().y(),
++                                     rel.translation().z()};
++  t.continuous_tracking = true;
++  t.delta_z = 3.2 - 1.2;  // world heights of the two keyframes: 3.0 + 0.2 and 0.0 + 1.2
++  t.covariance = Eigen::Matrix4d::Identity() * 1e-4;
++  map.transitions.push_back(t);
++  FusionOptions opt;
++  const auto r = fuse(map, opt);
++  ASSERT_TRUE(r.ok()) << r.error().message;
++  EXPECT_NEAR(r.value().floor_to_map.at(1).translation().z(), 3.0, 2e-2);
++}
++
+ TEST(Fusion, GncRejectsAFalseFiveMeterConstraintAmongThreeCorrectOnes) {
+   // Two floors, no transition record: four anchor sets relate them; one is shifted by 5 m.
+   Synthetic s;

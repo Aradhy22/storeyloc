@@ -1,5 +1,7 @@
 build/
+build_*/
 install/
+install_*/
 log/
 src/upstream/
 __pycache__/

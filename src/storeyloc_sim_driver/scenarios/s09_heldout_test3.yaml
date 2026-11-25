@@ -1,0 +1,76 @@
+# HELD-OUT (final) multi-floor TEST run #3: never used for tuning or mapping. (s07 became development data after a
+# failure diagnosis, s08 is the earlier held-out test.) Walking 0.7-1.0 m/s, stairs 0.4 m/s. Recorded in
+# three_floor_identical (s09) and, with offline baro drift injection, s09_drift.
+# The driver spawns on floor 0 and the cabin starts at floor 0, so the run starts on floor 0 at (-6,0.7) facing WEST
+# (s07: (6,0) west; s08: (-4,-0.6) east).
+# Doors (same on every floor): N0 x=-8.42, N1 x=-0.3, S0 x=-16, S1 x=-8. Corridor y in [-1.4,1.4].
+# Elevator at (-13.58, 0), stairs entry via (-19.15, 0..3.1). Stairs ascent: bottom landing flight 1 at y=2.1, top exit
+# flight 2 at y=3.1; DESCENT is the reverse path.
+# Cabin tracking (starts floor 0): every ride starts with the cabin at the rig's floor.
+# Route (rooms new vs s07/s08: f1 N0, f2 S0, f2 N0, f1 S0 -- none of these was visited before):
+#  f0 (cabin 0): start west to elevator, ride 0->1 (single floor).                                  cabin -> 1
+#  f1 (cabin 1): leave immediately east 8.6 m, back west to room N0 (f1), back to elevator, ride 1->2 with a CABIN STAND
+#      (door_wait 15 s, standing inside the cabin after arrival).                                  cabin -> 2
+#  f2 (cabin 2): walk out, room S0 (f2), back to elevator and LOITER 12 s WITHOUT riding (cabin is on 2), then ride
+#      2->0 (two-floor downward ride), leave immediately west->east >6 m.                           cabin -> 0
+#  f0 (cabin 0, no more rides): walk to stairs, stairs ASCENT 0->1.
+#  f1: walk to stairs, stairs ASCENT 1->2; f2: room N0, back to stairs, stairs DESCENT 2->1.
+#  f1: room S0 (f1), end.
+start: {floor: 0, xy: [-6.0, 0.7], yaw_deg: 180.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [-6.0, 0.0], speed: 0.7}
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - elevator: {to_floor: 1, door_wait: 2.0}   # ride 0->1, cabin -> 1
+  # floor 1
+  - walk: {to: [-5.0, 0.0], speed: 1.0}       # leave immediately, 8.6 m
+  - walk: {to: [-8.42, 0.0], speed: 0.9}
+  - walk: {to: [-8.42, 2.5], speed: 0.8}      # f1 N0
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.42, 0.0], speed: 0.8}
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - elevator: {to_floor: 2, door_wait: 15.0}  # ride 1->2, cabin -> 2; stand 15 s in cabin
+  # floor 2
+  - walk: {to: [-16.0, 0.0], speed: 0.8}
+  - walk: {to: [-16.0, -2.0], speed: 0.8}     # f2 S0
+  - walk: {to: [-16.0, 0.0], speed: 0.8}
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - elevator: {to_floor: 2, door_wait: 6.0}   # loiter 12 s in the zone: same floor => no ride
+  - elevator: {to_floor: 0, door_wait: 2.0}   # ride 2->0 (two floors), cabin -> 0
+  # floor 0
+  - walk: {to: [-5.0, 0.0], speed: 1.0}       # leave immediately, 8.6 m
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  # floor 1 (cabin 0)
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  # floor 2
+  - walk: {to: [-8.42, 0.0], speed: 1.0}
+  - walk: {to: [-8.42, 2.5], speed: 0.8}      # f2 N0
+  - walk: {to: [-8.42, 0.0], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  # floor 1 again
+  - walk: {to: [-16.0, 0.0], speed: 0.8}
+  - walk: {to: [-16.0, -2.0], speed: 0.8}     # f1 S0
+  - walk: {to: [-16.0, 0.0], speed: 0.8}
+  - hold: {seconds: 2.0}

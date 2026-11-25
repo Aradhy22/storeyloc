@@ -1,0 +1,60 @@
+# HELD-OUT multi-floor TEST run (never used for tuning or mapping; s02/s03/s04 tune, s06 maps). Peak speed 1.0 m/s
+# (s06: 1.2), stairs 0.4 m/s as in s06. Recorded in three_floor_identical (s07) and three_floor_identical_barodrift (s07d).
+# The driver CAN start on floor 1 (start.floor sets z), but the rig is spawned on floor 0 and the soft-settle would
+# fly it through the slab with a wrong floor label, and the elevator cabin always starts at floor 0. So it starts on floor 0.
+# Doors (same on every floor): N0 x=-8.42, N1 x=-0.3, S0 x=-16, S1 x=-8. Corridor y in [-1.4,1.4], featureless x in [3,19] (floor 0).
+# Elevator at (-13.58, 0), stairs entry via (-19.15, 0..2.1). Cabin is kept consistent with the rig: every ride ends with
+# the cabin at the rig's floor, and the floor-2 loiter/ride-down starts with the cabin on floor 1 (it was left there).
+# Route:
+#  f0: start (6,0) facing west, west to N1 room, back, east into featureless section to x=8 and back,
+#      west to stairs, stairs 0->1.
+#  f1: walk to elevator, elevator 1->0.            (cabin now at floor 0)
+#  f0: walk west to the S0 doorway, back to elevator, elevator 0->1.   (cabin at floor 1)
+#  f1: walk to the stairs, stairs 1->2.
+#  f2: corridor east to room S1, then back to the elevator and LOITER in the elevator zone ~10 s WITHOUT riding,
+#      elevator 2->1, short walk east, end.
+start: {floor: 0, xy: [6.0, 0.0], yaw_deg: 180.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [-0.3, 0.0], speed: 1.0}
+  - walk: {to: [-0.3, 2.5], speed: 1.0}       # f0 N1
+  - walk: {to: [-0.3, 0.0], speed: 1.0}
+  - walk: {to: [8.0, 0.0], speed: 1.0}       # featureless
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  - walk: {to: [-19.15, 2.1], speed: 1.0}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 0, door_wait: 2.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - walk: {to: [-16.0, 0.0], speed: 1.0}
+  - walk: {to: [-16.0, -1.8], speed: 1.0}     # f0 S0 doorway only
+  - walk: {to: [-16.0, 0.0], speed: 1.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 1, door_wait: 2.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  - walk: {to: [-19.15, 2.1], speed: 1.0}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  # floor 2
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, -2.5], speed: 1.0}      # f2 S1
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 2, door_wait: 5.0}   # loiter in the zone: same floor => no ride, 2 x 5 s
+  - elevator: {to_floor: 1, door_wait: 2.0}   # ride 2->1
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - hold: {seconds: 2.0}

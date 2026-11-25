@@ -1,0 +1,135 @@
+{
+ "n_poses": 826,
+ "n_recorded": 826,
+ "time_span": [
+  39.8,
+  153.9
+ ],
+ "overall": {
+  "n": 826,
+  "rmse": 0.041190394365444936,
+  "mean": 0.03369158452023471,
+  "max": 0.10822359936080161
+ },
+ "per_true_floor": {
+  "0": {
+   "n": 326,
+   "rmse": 0.03815538025466646,
+   "mean": 0.03512343250569774,
+   "max": 0.06899767967704493
+  },
+  "1": {
+   "n": 500,
+   "rmse": 0.0430541557078272,
+   "mean": 0.03275801963371282,
+   "max": 0.10822359936080161
+  }
+ },
+ "floor_accuracy_all": 0.9806295399515739,
+ "floor_accuracy_outside_transitions": 1.0,
+ "lost_episodes": [],
+ "n_lost_episodes": 0,
+ "lost_pose_fraction": 0.0,
+ "no_pose_total_s": 32.37999999999998,
+ "pose_time_fraction": 0.7176491105685388,
+ "no_pose_gaps": [
+  [
+   70.7,
+   102.5
+  ],
+  [
+   153.9,
+   154.48
+  ]
+ ],
+ "rides": [
+  {
+   "kind": "stairs",
+   "start": 66.317,
+   "end": 103.917,
+   "floor_from": 0,
+   "floor_to": 1,
+   "recovery_s": 0.08299999999999841,
+   "no_pose_s": 31.799999999999997,
+   "no_pose_gaps": [
+    [
+     70.7,
+     102.5
+    ]
+   ]
+  }
+ ],
+ "floor_time": {
+  "span": [
+   39.8,
+   153.95
+  ],
+  "n": 2284,
+  "duration_s": 114.19999999999999,
+  "strict": 0.9820490367775833,
+  "tolerant": 1.0,
+  "outside_transitions": 1.0,
+  "wrong_time_strict_s": 2.049999999999997,
+  "wrong_time_outside_s": 0.0,
+  "switch_latency": [
+   {
+    "kind": "stairs",
+    "floor_from": 0,
+    "floor_to": 1,
+    "end": 103.917,
+    "latency_s": -2.016999999999996
+   }
+  ],
+  "switches": [
+   {
+    "t": 101.9,
+    "f_from": 0,
+    "f_to": 1
+   }
+  ],
+  "n_switches": 1,
+  "n_spurious_switches": 0,
+  "spurious_switches": [],
+  "transitioning_episodes": [
+   [
+    41.35,
+    42.5
+   ],
+   [
+    70.8,
+    101.85
+   ]
+  ],
+  "spurious_transitioning_episodes": [
+   [
+    41.35,
+    42.5
+   ]
+  ]
+ },
+ "global_frame_fit_residual_rmse": 0.2417860105065259,
+ "global_frame_fit_n_keyframes": 1457,
+ "global_frame": {
+  "overall": {
+   "n": 826,
+   "rmse": 0.13672846629123236,
+   "mean": 0.12384615243520204,
+   "max": 0.22260943724052662
+  },
+  "per_true_floor": {
+   "0": {
+    "n": 326,
+    "rmse": 0.1923025097791484,
+    "mean": 0.19114700813062854,
+    "max": 0.22260943724052662
+   },
+   "1": {
+    "n": 500,
+    "rmse": 0.08229504346163401,
+    "mean": 0.07996599452178393,
+    "max": 0.12897051323423409
+   }
+  },
+  "n_lost_episodes": 0
+ }
+}

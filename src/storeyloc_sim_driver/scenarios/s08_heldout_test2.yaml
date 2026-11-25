@@ -1,0 +1,60 @@
+# HELD-OUT multi-floor TEST run #2 (never used for tuning or mapping; s02/s03/s04 tune, s06 maps, s07 was used to
+# diagnose a failure so it is now development data). Walking 0.8-1.0 m/s, stairs 0.4 m/s. Recorded in
+# three_floor_identical (s08) and, with offline baro drift injection, s08_drift.
+# The driver spawns on floor 0 and the cabin starts at floor 0, so the run starts on floor 0 (at (-4,-0.6) facing EAST,
+# unlike s07 which started at (6,0) facing west).
+# Doors (same on every floor): N0 x=-8.42, N1 x=-0.3, S0 x=-16, S1 x=-8. Corridor y in [-1.4,1.4]; featureless x in [3,19]
+# on floor 0 ONLY (generator: featureless_corridor.floor = 0), so no featureless pass on another floor is possible.
+# Elevator at (-13.58, 0), stairs entry via (-19.15, 0..3.1). Stairs DESCENT = reverse path of ascent (top landing is
+# flight 2 at y=3.1, bottom exit flight 1 at y=2.1).
+# Cabin tracking (starts floor 0): every ride starts with the cabin at the rig's floor.
+# Route:
+#  f0 (cabin 0): start (-4,-0.6) east into featureless section to x=14, back west, room N0 (not visited by s07 on f0)
+#      with a 270 deg turn, to elevator, ride 0->2 (two-floor ride).          cabin -> 2
+#  f2 (cabin 2): leave elevator immediately, walk east ~8.6 m, on to N1 (new on f2), back to elevator, ride 2->1.  cabin -> 1
+#  f1 (cabin 1): leave elevator immediately east 13 m to N1, east to x=8 and back, S1 doorway, back to elevator and
+#      LOITER 12 s in the zone WITHOUT riding (cabin is on 1), walk to stairs, stairs DESCENT 1->0.
+#  f0 (cabin 1, no more rides): S1 doorway (s07 did S0 on f0), east a little, end.
+start: {floor: 0, xy: [-4.0, -0.6], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [14.0, 0.0], speed: 1.0}       # featureless
+  - walk: {to: [-8.42, 0.0], speed: 1.0}
+  - walk: {to: [-8.42, 2.5], speed: 0.9}      # f0 N0
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.42, 0.0], speed: 0.9}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 2, door_wait: 2.0}   # ride 0->2, cabin -> 2
+  # floor 2
+  - walk: {to: [-5.0, 0.0], speed: 0.9}       # leave immediately, 8.6 m
+  - walk: {to: [-0.3, 0.0], speed: 1.0}
+  - walk: {to: [-0.3, 2.5], speed: 0.9}       # f2 N1
+  - walk: {to: [-0.3, 0.0], speed: 0.9}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 1, door_wait: 2.0}   # ride 2->1, cabin -> 1
+  # floor 1
+  - walk: {to: [-0.3, 0.0], speed: 1.0}       # leave immediately, 13.3 m
+  - walk: {to: [-0.3, 2.5], speed: 0.9}       # f1 N1
+  - walk: {to: [-0.3, 0.0], speed: 0.9}
+  - walk: {to: [8.0, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, -2.5], speed: 0.9}      # f1 S1
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-8.0, 0.0], speed: 0.9}
+  - walk: {to: [-13.58, 0.0], speed: 1.0}
+  - elevator: {to_floor: 1, door_wait: 6.0}   # loiter 12 s in the zone: same floor => no ride
+  - walk: {to: [-19.15, 0.0], speed: 1.0}
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:
+      to_floor: 0
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  # floor 0 again
+  - walk: {to: [-8.0, 0.0], speed: 1.0}
+  - walk: {to: [-8.0, -2.5], speed: 0.9}      # f0 S1
+  - walk: {to: [-8.0, 0.0], speed: 0.9}
+  - walk: {to: [-2.0, 0.0], speed: 1.0}
+  - hold: {seconds: 2.0}

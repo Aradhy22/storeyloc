@@ -1,0 +1,81 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 60
+      Color: 160; 160; 164
+      Alpha: 0.2
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Floor 0 map
+      Enabled: true
+      Topic: {Value: /viz/map_floor0, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable, History Policy: Keep Last}
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: FlatColor
+      Color: 120; 170; 255
+      Alpha: 0.6
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Floor 1 map
+      Enabled: true
+      Topic: {Value: /viz/map_floor1, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable, History Policy: Keep Last}
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: FlatColor
+      Color: 255; 220; 120
+      Alpha: 0.6
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Floor 2 map
+      Enabled: true
+      Topic: {Value: /viz/map_floor2, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable, History Policy: Keep Last}
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: FlatColor
+      Color: 200; 150; 255
+      Alpha: 0.6
+    - Class: rviz_default_plugins/Marker
+      Name: Ground truth path (red)
+      Enabled: true
+      Topic: {Value: /viz/gt_path, Durability Policy: Volatile, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Marker
+      Name: Estimated path (green)
+      Enabled: true
+      Topic: {Value: /viz/est_path, Durability Policy: Volatile, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Robot (green arrow) and GT (red sphere)
+      Enabled: true
+      Topic: {Value: /viz/robot, Durability Policy: Volatile, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Marker
+      Name: Status text
+      Enabled: true
+      Topic: {Value: /viz/status, Durability Policy: Volatile, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Elevator / stairs zones
+      Enabled: true
+      Topic: {Value: /viz/zones, Durability Policy: Volatile, Reliability Policy: Reliable}
+  Global Options:
+    Fixed Frame: building
+    Background Color: 30; 30; 36
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Interact
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 40
+      Focal Point:
+        X: -2
+        Y: 0
+        Z: 4
+      Pitch: 0.785
+      Yaw: -1.2
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1600
+  Height: 950

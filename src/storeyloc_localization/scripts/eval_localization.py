@@ -4,7 +4,7 @@
 usage: eval_localization.py <out_dir> <groundtruth.tum> [--map_to_world identity|<4x4 txt>] [--floors floors.csv]
                             [--zones building.json] [--lost_thresh 0.5]
 out_dir must hold poses.tum (from /pcl_pose), optionally alignment.csv and cpu.csv (record_tum.py).
-Run with the eval venv: /home/aradhy/major_slam_ws/.venv-eval/bin/python
+Run with the eval venv: <workspace>/.venv-eval/bin/python
 Writes out_dir/results.json, trajectory.png, error_vs_time.png.
 """
 import argparse, copy, csv, json, os

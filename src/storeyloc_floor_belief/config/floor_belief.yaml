@@ -1,0 +1,7 @@
+floor_belief:
+  ros__parameters:
+    mode: bayes            # bayes | threshold (baseline B0)
+    floor_heights: [0.0, 3.5, 7.0]   # NOMINAL development values; later from the StrataSLAM map
+    initial_floor: 0
+    use_zones: true
+    zones_file: ""         # YAML polygons (kind, floors); later from the map

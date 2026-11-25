@@ -10,7 +10,7 @@ int main(int argc, char ** argv)
 {
   if (argc < 4) {
     std::cerr << "usage: export_floor_pcd <map_dir> <floor> <out.pcd> "
-                 "[--frame fused|placement|floor_local] [--voxel 0.1]\n";
+                 "[--frame fused|placement|floor_local] [--voxel 0.1] [--min-component-keyframes 20]\n";
     return 2;
   }
   storeyloc::LoadOptions opts;
@@ -21,6 +21,8 @@ int main(int argc, char ** argv)
         opts.frame_source = storeyloc::parseFrameSource(argv[++i]);
       } else if (a == "--voxel" && i + 1 < argc) {
         opts.voxel_leaf = std::stod(argv[++i]);
+      } else if (a == "--min-component-keyframes" && i + 1 < argc) {
+        opts.min_component_keyframes = std::stoi(argv[++i]);
       } else {
         std::cerr << "unknown argument: " << a << "\n";
         return 2;
@@ -32,7 +34,10 @@ int main(int argc, char ** argv)
       std::cerr << "floor " << floor << " out of range [0," << map.floors().size() - 1 << "]\n";
       return 1;
     }
-    const auto & c = *map.floors()[floor].cloud;
+    const auto & fl = map.floors()[floor];
+    const auto & c = *fl.cloud;
+    std::cout << "floor " << floor << ": " << fl.keyframes.size() << " keyframes kept, "
+              << fl.dropped_keyframes.size() << " dropped\n";
     if (pcl::io::savePCDFileBinary(argv[3], c) < 0) {
       std::cerr << "failed to write " << argv[3] << "\n";
       return 1;

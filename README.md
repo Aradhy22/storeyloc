@@ -18,6 +18,7 @@ ROS 2 Jazzy workspace for multi-storey LiDAR SLAM and localization, built on pin
 | 0 | Workspace, pinned sources, Docker, CI | 577 tests, 0 failures (native, Docker, fresh clone) | [phase0.md](docs/results/phase0.md) |
 | 1 | Multi-floor Gazebo building + recordings; StrataSLAM baseline | 3/3 floors, return to floor 0 recognised; ATE 0.31 m; stairs misclassified | [phase1.md](docs/results/phase1.md) |
 | 2 | Localization inside a saved StrataSLAM map (new C++ map server + lidar_localization_ros2) | **1.7 cm ATE on a separate run** (featureless corridor 1.4 cm); target was < 10 cm | [phase2.md](docs/results/phase2.md) |
+| 3 | Multi-floor localization through stairs and elevator in a 3-floor StrataSLAM map (floor estimator + coordinator + lidar_localization_ros2) | **4.6 cm ATE on the final held-out run (0 lost, 6/6 rides recovered in < 0.1 s)**; with injected barometer drift also 4.6 cm and 0 lost (slowest recovery 1.84 s); strict floor accuracy 97.7-98.3 % (below the 99 % target; tolerant >= 99.7 %); tuned on s01-s04, s07, s08 after two earlier held-out failures; simulation only | [phase3.md](docs/results/phase3.md) |
 
 ## Quickstart (native, Ubuntu 24.04 + ROS 2 Jazzy)
 

@@ -1,0 +1,278 @@
+{
+ "n_poses": 3990,
+ "n_recorded": 3990,
+ "time_span": [
+  32.2,
+  489.0
+ ],
+ "overall": {
+  "n": 3990,
+  "rmse": 0.04836582832980341,
+  "mean": 0.03984084438510618,
+  "max": 0.18599299761221938
+ },
+ "per_true_floor": {
+  "0": {
+   "n": 1862,
+   "rmse": 0.04387098145983529,
+   "mean": 0.03437394135071422,
+   "max": 0.15123450104790437
+  },
+  "1": {
+   "n": 1196,
+   "rmse": 0.05338513482010076,
+   "mean": 0.04677916395554383,
+   "max": 0.18599299761221938
+  },
+  "2": {
+   "n": 932,
+   "rmse": 0.05012143066660145,
+   "mean": 0.041859238423512225,
+   "max": 0.09197074959006447
+  }
+ },
+ "floor_accuracy_all": 0.9827067669172932,
+ "floor_accuracy_outside_transitions": 1.0,
+ "lost_episodes": [],
+ "n_lost_episodes": 0,
+ "lost_pose_fraction": 0.0,
+ "no_pose_total_s": 59.13799999999998,
+ "pose_time_fraction": 0.8707196572228052,
+ "no_pose_gaps": [
+  [
+   160.7,
+   183.646
+  ],
+  [
+   221.2,
+   225.513
+  ],
+  [
+   281.0,
+   285.832
+  ],
+  [
+   335.7,
+   357.365
+  ],
+  [
+   453.6,
+   458.342
+  ],
+  [
+   489.0,
+   489.64
+  ]
+ ],
+ "rides": [
+  {
+   "kind": "stairs",
+   "start": 148.636,
+   "end": 186.236,
+   "floor_from": 0,
+   "floor_to": 1,
+   "recovery_s": 0.06400000000002137,
+   "no_pose_s": 22.945999999999998,
+   "no_pose_gaps": [
+    [
+     160.7,
+     183.646
+    ]
+   ]
+  },
+  {
+   "kind": "elevator",
+   "start": 219.504,
+   "end": 226.056,
+   "floor_from": 1,
+   "floor_to": 0,
+   "recovery_s": 0.04399999999998272,
+   "no_pose_s": 4.313000000000017,
+   "no_pose_gaps": [
+    [
+     221.2,
+     225.513
+    ]
+   ]
+  },
+  {
+   "kind": "elevator",
+   "start": 279.192,
+   "end": 285.752,
+   "floor_from": 0,
+   "floor_to": 1,
+   "recovery_s": 0.1479999999999677,
+   "no_pose_s": 4.831999999999994,
+   "no_pose_gaps": [
+    [
+     281.0,
+     285.832
+    ]
+   ]
+  },
+  {
+   "kind": "stairs",
+   "start": 323.032,
+   "end": 360.644,
+   "floor_from": 1,
+   "floor_to": 2,
+   "recovery_s": 0.055999999999983174,
+   "no_pose_s": 21.66500000000002,
+   "no_pose_gaps": [
+    [
+     335.7,
+     357.365
+    ]
+   ]
+  },
+  {
+   "kind": "elevator",
+   "start": 451.868,
+   "end": 458.428,
+   "floor_from": 2,
+   "floor_to": 1,
+   "recovery_s": 0.07200000000000273,
+   "no_pose_s": 4.741999999999962,
+   "no_pose_gaps": [
+    [
+     453.6,
+     458.342
+    ]
+   ]
+  }
+ ],
+ "floor_time": {
+  "span": [
+   32.2,
+   489.1
+  ],
+  "n": 9139,
+  "duration_s": 456.95000000000005,
+  "strict": 0.9806324543166649,
+  "tolerant": 1.0,
+  "outside_transitions": 1.0,
+  "wrong_time_strict_s": 8.849999999999966,
+  "wrong_time_outside_s": 0.0,
+  "switch_latency": [
+   {
+    "kind": "stairs",
+    "floor_from": 0,
+    "floor_to": 1,
+    "end": 186.236,
+    "latency_s": -3.1359999999999957
+   },
+   {
+    "kind": "elevator",
+    "floor_from": 1,
+    "floor_to": 0,
+    "end": 226.056,
+    "latency_s": -0.9560000000000173
+   },
+   {
+    "kind": "elevator",
+    "floor_from": 0,
+    "floor_to": 1,
+    "end": 285.752,
+    "latency_s": -0.4019999999999868
+   },
+   {
+    "kind": "stairs",
+    "floor_from": 1,
+    "floor_to": 2,
+    "end": 360.644,
+    "latency_s": -3.744000000000028
+   },
+   {
+    "kind": "elevator",
+    "floor_from": 2,
+    "floor_to": 1,
+    "end": 458.428,
+    "latency_s": -0.5779999999999745
+   }
+  ],
+  "switches": [
+   {
+    "t": 183.1,
+    "f_from": 0,
+    "f_to": 1
+   },
+   {
+    "t": 225.1,
+    "f_from": 1,
+    "f_to": 0
+   },
+   {
+    "t": 285.35,
+    "f_from": 0,
+    "f_to": 1
+   },
+   {
+    "t": 356.9,
+    "f_from": 1,
+    "f_to": 2
+   },
+   {
+    "t": 457.85,
+    "f_from": 2,
+    "f_to": 1
+   }
+  ],
+  "n_switches": 5,
+  "n_spurious_switches": 0,
+  "spurious_switches": [],
+  "transitioning_episodes": [
+   [
+    160.75,
+    183.05
+   ],
+   [
+    221.3,
+    225.05
+   ],
+   [
+    281.05,
+    285.3
+   ],
+   [
+    335.8,
+    356.85
+   ],
+   [
+    453.7,
+    457.8
+   ]
+  ],
+  "spurious_transitioning_episodes": []
+ },
+ "global_frame_fit_residual_rmse": 0.2417860105065259,
+ "global_frame_fit_n_keyframes": 1457,
+ "global_frame": {
+  "overall": {
+   "n": 3990,
+   "rmse": 0.1769096287282746,
+   "mean": 0.16298368928126356,
+   "max": 0.29690658277021786
+  },
+  "per_true_floor": {
+   "0": {
+    "n": 1862,
+    "rmse": 0.22037870287436753,
+    "mean": 0.21830989453082256,
+    "max": 0.29690658277021786
+   },
+   "1": {
+    "n": 1196,
+    "rmse": 0.0752077852651938,
+    "mean": 0.07032288925512513,
+    "max": 0.22375068838861464
+   },
+   "2": {
+    "n": 932,
+    "rmse": 0.17233232733900034,
+    "mean": 0.1713580698140775,
+    "max": 0.222456060078692
+   }
+  },
+  "n_lost_episodes": 0
+ }
+}

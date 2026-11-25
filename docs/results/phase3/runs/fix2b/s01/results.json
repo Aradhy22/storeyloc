@@ -1,0 +1,75 @@
+{
+ "n_poses": 1309,
+ "n_recorded": 1309,
+ "time_span": [
+  77.2,
+  208.0
+ ],
+ "overall": {
+  "n": 1309,
+  "rmse": 0.04325527587341375,
+  "mean": 0.035080038818405324,
+  "max": 0.11560941003642225
+ },
+ "per_true_floor": {
+  "0": {
+   "n": 1309,
+   "rmse": 0.04325527587341375,
+   "mean": 0.035080038818405324,
+   "max": 0.11560941003642225
+  }
+ },
+ "floor_accuracy_all": 1.0,
+ "floor_accuracy_outside_transitions": 1.0,
+ "lost_episodes": [],
+ "n_lost_episodes": 0,
+ "lost_pose_fraction": 0.0,
+ "no_pose_total_s": 0.5800000000000125,
+ "pose_time_fraction": 0.9955853250114172,
+ "no_pose_gaps": [
+  [
+   208.0,
+   208.58
+  ]
+ ],
+ "rides": [],
+ "floor_time": {
+  "span": [
+   77.25,
+   208.05
+  ],
+  "n": 2617,
+  "duration_s": 130.85000000000002,
+  "strict": 1.0,
+  "tolerant": 1.0,
+  "outside_transitions": 1.0,
+  "wrong_time_strict_s": 0.0,
+  "wrong_time_outside_s": 0.0,
+  "switch_latency": [],
+  "switches": [],
+  "n_switches": 0,
+  "n_spurious_switches": 0,
+  "spurious_switches": [],
+  "transitioning_episodes": [],
+  "spurious_transitioning_episodes": []
+ },
+ "global_frame_fit_residual_rmse": 0.2417860105065259,
+ "global_frame_fit_n_keyframes": 1457,
+ "global_frame": {
+  "overall": {
+   "n": 1309,
+   "rmse": 0.22868031401297176,
+   "mean": 0.22523811015796508,
+   "max": 0.3158460730617223
+  },
+  "per_true_floor": {
+   "0": {
+    "n": 1309,
+    "rmse": 0.22868031401297176,
+    "mean": 0.22523811015796508,
+    "max": 0.3158460730617223
+   }
+  },
+  "n_lost_episodes": 0
+ }
+}

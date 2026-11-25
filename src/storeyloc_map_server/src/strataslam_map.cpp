@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <fstream>
 #include <limits>
 #include <sstream>
@@ -117,6 +119,45 @@ std::vector<Keyframe> loadKeyframes(const fs::path & p)
   return out;
 }
 
+// Connected components of the keyframe graph over odometry and loop edges (bridge edges are weak links between
+// sessions and do not connect). Returns the component index per keyframe (parallel to ids) and the count;
+// false if edges.csv is missing.
+bool keyframeComponents(
+  const fs::path & edges_csv, const std::vector<int> & ids, std::vector<int> & comp, int & n_comp)
+{
+  std::ifstream f(edges_csv);
+  if (!f) {return false;}
+  std::map<int, int> parent;
+  for (int id : ids) {parent[id] = id;}
+  std::function<int(int)> find = [&](int a) {
+      while (parent[a] != a) {parent[a] = parent[parent[a]]; a = parent[a];}
+      return a;
+    };
+  std::string line;
+  std::getline(f, line);  // header
+  while (std::getline(f, line)) {
+    std::stringstream ss(line);
+    std::string type, from, to;
+    std::getline(ss, type, ',');
+    std::getline(ss, from, ',');
+    std::getline(ss, to, ',');
+    if (type != "odometry" && type != "loop") {continue;}
+    try {
+      const int a = std::stoi(from), b = std::stoi(to);
+      if (parent.count(a) && parent.count(b)) {parent[find(a)] = find(b);}
+    } catch (const std::exception &) {continue;}
+  }
+  std::map<int, int> index;
+  comp.assign(ids.size(), 0);
+  for (size_t i = 0; i < ids.size(); ++i) {
+    const int r = find(ids[i]);
+    auto it = index.emplace(r, static_cast<int>(index.size())).first;
+    comp[i] = it->second;
+  }
+  n_comp = static_cast<int>(index.size());
+  return true;
+}
+
 }  // namespace
 
 pcl::PointCloud<pcl::PointXYZI>::Ptr voxelDownsample(
@@ -212,6 +253,74 @@ StrataMap StrataMap::load(const std::string & map_dir, const LoadOptions & opts)
     }
 
     fl.keyframes = loadKeyframes(fdir / "keyframes.csv");
+
+    // Drop small keyframe groups that are not connected to the main group (tracking-lost islands).
+    bool rebuild_cloud = false;
+    if (opts.min_component_keyframes > 0 && !fl.keyframes.empty()) {
+      std::vector<int> ids, comp;
+      for (const auto & k : fl.keyframes) {ids.push_back(k.id);}
+      int nc = 1;
+      if (keyframeComponents(fdir / "edges.csv", ids, comp, nc)) {
+        fl.n_components = nc;
+        if (nc > 1) {
+          std::vector<int> size(nc, 0);
+          for (int c : comp) {++size[c];}
+          const int main_c = static_cast<int>(
+            std::max_element(size.begin(), size.end()) - size.begin());
+          std::vector<bool> drop(nc, false);
+          for (int c = 0; c < nc; ++c) {
+            if (c == main_c) {continue;}
+            if (size[c] < opts.min_component_keyframes) {
+              drop[c] = true;
+            } else {
+              m.warnings_ += fl.dir + ": keyframe graph has a disconnected group of " +
+                std::to_string(size[c]) + " keyframes (>= min_component_keyframes=" +
+                std::to_string(opts.min_component_keyframes) + "), kept. ";
+            }
+          }
+          bool any = false;
+          for (int c = 0; c < nc; ++c) {any = any || drop[c];}
+          bool can = any;
+          if (any) {
+            // the points of the dropped keyframes can only be removed from per-keyframe clouds in the base frame
+            std::string cf = "sensor";
+            const fs::path mp = fdir / "metadata.yaml";
+            if (fs::exists(mp)) {
+              const YAML::Node md = loadYaml(mp);
+              if (md["cloud_frame"]) {cf = md["cloud_frame"].as<std::string>();}
+            }
+            if (cf != "base") {can = false;}
+            for (size_t i = 0; i < ids.size() && can; ++i) {
+              if (!drop[comp[i]] &&
+                !fs::exists(fdir / "clouds" / (std::to_string(ids[i]) + ".pcd")))
+              {
+                can = false;
+              }
+            }
+            if (!can) {
+              m.warnings_ += fl.dir + ": " + std::to_string(nc - 1) +
+                " disconnected keyframe group(s) found but not dropped (needs cloud_frame: base and "
+                "clouds/<id>.pcd for every kept keyframe). ";
+            }
+          }
+          if (can) {
+            std::vector<Keyframe> kept;
+            for (size_t i = 0; i < fl.keyframes.size(); ++i) {
+              if (drop[comp[i]]) {
+                fl.dropped_keyframes.push_back(fl.keyframes[i].id);
+              } else {
+                kept.push_back(fl.keyframes[i]);
+              }
+            }
+            fl.keyframes = std::move(kept);
+            rebuild_cloud = true;
+            m.warnings_ += fl.dir + ": dropped " + std::to_string(fl.dropped_keyframes.size()) +
+              " keyframe(s) in disconnected group(s) smaller than " +
+              std::to_string(opts.min_component_keyframes) + ". ";
+          }
+        }
+      }
+    }
     double zsum = 0;
     for (auto & k : fl.keyframes) {
       k.pose = fl.T_map_floor * k.pose;
@@ -221,11 +330,13 @@ StrataMap StrataMap::load(const std::string & map_dir, const LoadOptions & opts)
 
     pcl::PointCloud<pcl::PointXYZI>::Ptr floor_cloud;
     const fs::path fc = fdir / "floor_cloud.pcd";
-    if (fs::exists(fc)) {
+    if (fs::exists(fc) && !rebuild_cloud) {
       floor_cloud = loadPcd(fc);
     } else {
       // Optional file absent: accumulate per-keyframe clouds (cloud_frame: base) with keyframe poses.
-      m.warnings_ += fl.dir + ": no floor_cloud.pcd; accumulating clouds/<id>.pcd. ";
+      if (!rebuild_cloud) {
+        m.warnings_ += fl.dir + ": no floor_cloud.pcd; accumulating clouds/<id>.pcd. ";
+      }
       floor_cloud.reset(new pcl::PointCloud<pcl::PointXYZI>);
       // keyframe poses here are already in map frame; use floor-local pose = T^-1 * pose for clarity
       for (const auto & k : fl.keyframes) {

@@ -1,0 +1,75 @@
+# 3-floor mapping pass (for StrataSLAM; s02/s03/s04 are localized in this map). Peak speed 1.2 m/s,
+# Planned duration ~760 s sim time (trajectory_info).
+# rooms at 1.0 m/s with a 270 deg look-around turn ~2.5 m inside each. Start (-3,0) facing west (tests start at (-8,0) yaw 0).
+# Doors (identical on every floor): N0 x=-8.42, N1 x=-0.3, S0 x=-16, S1 x=-8. Corridor y in [-1.4,1.4], featureless x in [3,19].
+# Floor 0: east to x=18 (featureless) and back, room N1, S1, S0 on the way west, then stairs 0->1.
+# Floor 1: east to x=18 and back, rooms N1, S1, S0, then stairs 1->2.
+# Floor 2: rooms S0, S1, N1, east to x=18, back to the elevator, elevator 2->0.
+# Floor 0 again: short return east along the corridor back to the start (-3,0) (loop closure).
+start: {floor: 0, xy: [-3.0, 0.0], yaw_deg: 180.0}
+segments:
+  - hold: {seconds: 2.0}
+  - walk: {to: [18.0, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 2.5], speed: 1.2}       # f0 N1
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, -2.5], speed: 1.2}      # f0 S1
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, -2.5], speed: 1.2}     # f0 S0
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-19.15, 0.0], speed: 1.2}
+  - walk: {to: [-19.15, 2.1], speed: 1.2}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 1.2}
+  # floor 1
+  - walk: {to: [18.0, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 2.5], speed: 1.2}       # f1 N1
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, -2.5], speed: 1.2}      # f1 S1
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, -2.5], speed: 1.2}     # f1 S0
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-19.15, 0.0], speed: 1.2}
+  - walk: {to: [-19.15, 2.1], speed: 1.2}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 1.2}
+  # floor 2
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-16.0, -2.5], speed: 1.2}     # f2 S0
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-16.0, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-8.0, -2.5], speed: 1.2}      # f2 S1
+  - turn: {yaw_deg: -270}
+  - walk: {to: [-8.0, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [-0.3, 2.5], speed: 1.2}       # f2 N1
+  - turn: {yaw_deg: 270}
+  - walk: {to: [-0.3, 0.0], speed: 1.2}
+  - walk: {to: [18.0, 0.0], speed: 1.2}
+  - walk: {to: [-13.58, 0.0], speed: 1.2}
+  - elevator: {to_floor: 0, door_wait: 3.0}
+  - walk: {to: [-13.58, 0.0], speed: 1.2}
+  - walk: {to: [-3.0, 0.0], speed: 1.2}       # f0: back over the start area (loop closure)
+  - hold: {seconds: 2.0}

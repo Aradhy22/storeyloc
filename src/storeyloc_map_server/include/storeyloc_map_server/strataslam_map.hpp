@@ -44,12 +44,20 @@ struct Floor
   pcl::PointCloud<pcl::PointXYZI>::Ptr cloud{new pcl::PointCloud<pcl::PointXYZI>};
   double z_min{0}, z_max{0};   // of cloud, in the map frame
   double height{0};            // mean keyframe z in the map frame
+  // Connectivity filter (LoadOptions::min_component_keyframes). Components are taken over the odometry and
+  // loop edges of edges.csv; weak `bridge` edges (between sessions) do not connect.
+  int n_components{1};                  // of the floor's keyframe graph before filtering (1 if no edges.csv)
+  std::vector<int> dropped_keyframes;   // ids of keyframes removed with their points
 };
 
 struct LoadOptions
 {
   FrameSource frame_source{FrameSource::Fused};
   double voxel_leaf{0.1};  // <= 0 disables
+  // Per floor keep the largest connected group of keyframes and drop every other group with fewer than this many
+  // keyframes (their points are removed: the floor cloud is rebuilt from the kept keyframes' clouds/<id>.pcd).
+  // 0 disables. Needs edges.csv, clouds/ (cloud_frame: base); otherwise the floor is left as is, with a warning.
+  int min_component_keyframes{20};
 };
 
 class StrataMap
