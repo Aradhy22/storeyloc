@@ -16,6 +16,7 @@ namespace storeyloc
 const char * toString(CoordState s)
 {
   switch (s) {
+    case CoordState::Uninit: return "Uninit";
     case CoordState::Tracking: return "Tracking";
     case CoordState::Gated: return "Gated";
     case CoordState::WaitMap: return "WaitMap";
@@ -42,12 +43,14 @@ Eigen::Isometry3d transformPoseBetweenFloors(
 }
 
 FloorCoordinator::FloorCoordinator(const CoordinatorParams & p)
-: p_(p), floor_(p.initial_floor), target_(p.initial_floor), hint_floor_(p.initial_floor)
+: p_(p), floor_(std::max(0, p.initial_floor)), target_(std::max(0, p.initial_floor)), hint_floor_(std::max(0, p.initial_floor))
 {
   if (p_.T_map_floor.empty()) {throw std::runtime_error("CoordinatorParams.T_map_floor is empty");}
-  if (p_.initial_floor < 0 || p_.initial_floor >= static_cast<int>(p_.T_map_floor.size())) {
+  if (p_.initial_floor >= static_cast<int>(p_.T_map_floor.size())) {
     throw std::runtime_error("initial_floor out of range");
   }
+  if (p_.initial_floor < 0) {state_ = CoordState::Uninit;}   // cold start: nothing is known yet
+  hyps_ = HypothesisSet(p_.hyp);
 }
 
 void FloorCoordinator::act(
@@ -102,6 +105,7 @@ FloorCoordinator::Motion FloorCoordinator::robotMotion() const
 std::string FloorCoordinator::status() const
 {
   switch (state_) {
+    case CoordState::Uninit: return "uninitialized";
     case CoordState::Tracking: return (!need_first_ && scans_since_progress_ >= 3) ? "tracking_unconfirmed" : "tracking";
     case CoordState::Gated: return "transition";
     case CoordState::Searching: return search_reason_ == "lost" ? "lost" : "searching";
@@ -145,6 +149,26 @@ void FloorCoordinator::startSwitch(double t, int to, const Eigen::Isometry3d & T
 
 void FloorCoordinator::onBelief(double t, int floor, const std::string & state, const std::string & kind)
 {
+  // A stairs / elevator transition (reported by the estimator whether or not this coordinator gates it: gate_stairs / gate_elevator off,
+  // or an elevator-walking exception that leaves the state at Tracking) is not tracking: the quality rule must start from scratch after it.
+  if (state == "transitioning") {qualityBlock();}
+  if (state_ == CoordState::Uninit) {
+    // cold start: the first floor the estimator reports (from the absolute pressure) selects the map
+    if (floor < 0 || floor >= static_cast<int>(p_.T_map_floor.size())) {return;}
+    floor_ = target_ = floor;
+    cold_ = true;
+    if (t_cold_ < 0.0) {t_cold_ = t;}
+    search_seeds_.clear();
+    Seed a;
+    a.pose.translation() = Eigen::Vector3d(0.0, 0.0, static_cast<size_t>(floor) < p_.floor_z.size() ? p_.floor_z[floor] : 0.0);
+    a.label = "cold";
+    search_seeds_.push_back(a);
+    state_ = CoordState::WaitMap;
+    t_select_ = t;
+    t_map_ = -1.0;
+    act(CoordAction::SelectFloor, t, floor, "cold start: no initial pose, floor " + std::to_string(floor) + " from the floor estimator (barometer): select_floor " + std::to_string(floor));
+    return;
+  }
   if (state == "transitioning" && (kind == "stairs" || kind == "elevator")) {last_kind_ = kind;}
   switch (state_) {
     case CoordState::Tracking:
@@ -196,7 +220,7 @@ void FloorCoordinator::endGateWithoutChange(double t, const std::string & why)
 {
   act(CoordAction::Event, t, floor_, why + ": re-initialising on floor " + std::to_string(floor_));
   gate_kind_.clear();
-  if (p_.search_enabled && p_.search_fn) {
+  if (canSearch()) {
     Seed sd; sd.pose = frozen_; sd.label = "frozen";
     t_last_good_ = t_gate_;   // the search radius grows with the time the robot may have walked while scans were gated
     beginSearch(t, floor_, "lost", {sd});
@@ -228,6 +252,7 @@ void FloorCoordinator::finishInit(double t, int floor, const Eigen::Isometry3d &
   have_frozen_ = false;
   gate_kind_.clear();
   post_switch_ = true;
+  qualityBlock();
   act(CoordAction::InitialPose, t, floor_,
     "initialpose floor " + std::to_string(floor_) + " " + fmtPose(pose) + " (" + why + ")", pose);
 }
@@ -242,15 +267,20 @@ void FloorCoordinator::beginSearch(double t, int floor, const std::string & reas
   stage_ = 0;
   last_search_t_ = -1e9;
   attempts_ = 0;
+  hyp_mode_ = false;
+  hyp_direct_seeds_.clear();
+  qualityBlock();
   act(CoordAction::Event, t, floor, "relocalization search (" + reason + ") on floor " + std::to_string(floor) + " with " +
     std::to_string(seeds.size()) + " seed(s)");
+  if (p_.hypothesis_tracking && p_.scan_fn && (reason == "cold" || reason == "lost" || reason == "crosscheck")) {beginHypotheses(t);}
 }
 
 void FloorCoordinator::trySearch(double t)
 {
+  if (hyp_mode_) {trackHypotheses(t); return;}
   if (t - last_search_t_ < p_.search_retry_s) {return;}
   const double waited = t - t_search_start_;
-  const int stage = waited >= p_.search_stage2_after_s ? 2 : (waited >= p_.search_stage1_after_s ? 1 : 0);
+  const int stage = (search_reason_ == "cold" || (search_reason_ == "lost" && !p_.lost_trust_last_pose) || waited >= p_.search_stage2_after_s) ? 2 : (waited >= p_.search_stage1_after_s ? 1 : 0);
   double r0 = p_.search_radius;
   if (search_reason_ == "lost") {r0 += p_.lost_radius_rate * std::max(0.0, t - t_last_good_);}
   r0 = std::min(r0, p_.search_max_radius);
@@ -270,17 +300,187 @@ void FloorCoordinator::trySearch(double t)
   if (!o.ran) {return;}
   last_search_t_ = t;
   ++attempts_;
-  if (o.ok) {
+  const bool accepted = o.ok;
+  if (accepted) {
     act(CoordAction::Event, t, search_floor_, "search success after " + std::to_string(attempts_) + " attempt(s), stage " +
-      std::to_string(stage) + ", radius " + std::to_string(rq.radius) + " m: " + o.info);
+      std::to_string(stage) + ", radius " + std::to_string(rq.radius) + " m, path " + (o.path.empty() ? "grid" : o.path) + ": " + o.info);
+    if (search_reason_ == "cold" || search_reason_ == "lost") {
+      char b[200];
+      std::snprintf(b, sizeof b, "RELOC_FIX reason %s path %s search_time %.2f s since_event %.2f s", search_reason_.c_str(),
+        o.path.empty() ? "grid" : o.path.c_str(), t - t_search_start_, t - (cold_ && t_cold_ >= 0.0 ? t_cold_ : t_last_good_));
+      act(CoordAction::Event, t, search_floor_, b);
+    }
+    cold_ = false;
     search_inited_ = (search_reason_ != "switch");   // a re-initialisation after a loss is verified quickly; an arrival keeps the matcher grace
     Eigen::Isometry3d P = o.pose;
     if (static_cast<size_t>(search_floor_) < p_.floor_z.size()) {P.translation().z() = p_.floor_z[search_floor_];}
     finishInit(t, search_floor_, P, "search " + search_reason_);
-  } else if (attempts_ == 1 || attempts_ % 10 == 0) {
+  } else if (!o.ok && (attempts_ == 1 || attempts_ % 10 == 0)) {
     act(CoordAction::Event, t, search_floor_, "search attempt " + std::to_string(attempts_) + " rejected (stage " +
       std::to_string(stage) + ", radius " + std::to_string(rq.radius) + " m): " + o.info);
   }
+}
+
+void FloorCoordinator::beginHypotheses(double t)
+{
+  hyps_.reset();
+  hyp_mode_ = true;
+  last_grid_t_ = -1e9;
+  last_hyp_log_t_ = -1e9;
+  act(CoordAction::Event, t, search_floor_, "hypothesis tracking started (" + search_reason_ + "): camera, whole-floor grid" +
+    std::string(search_reason_ == "lost" && p_.lost_trust_last_pose ? ", local search around the last good pose" : "") +
+    (search_reason_ == "crosscheck" ? ", tracked pose and camera pose" : "") + "; scans are gated and no pose is published until it resolves");
+}
+
+void FloorCoordinator::trackHypotheses(double t)
+{
+  if (t - last_search_t_ < p_.search_retry_s) {return;}
+  HypRequest rq;
+  rq.floor = search_floor_;
+  rq.base_z = static_cast<size_t>(search_floor_) < p_.floor_z.size() ? p_.floor_z[search_floor_] : 0.0;
+  const bool regrid = search_reason_ != "crosscheck" && (t - last_grid_t_) >= p_.regrid_period_s;
+  rq.run_grid = regrid;
+  if (regrid && search_reason_ == "lost" && p_.lost_trust_last_pose) {
+    rq.local_seeds = search_seeds_;
+    rq.local_radius = std::min(p_.search_max_radius, p_.search_radius + p_.lost_radius_rate * std::max(0.0, t - t_last_good_));
+    rq.local_yaw = M_PI / 4;
+  }
+  rq.direct_seeds = hyp_direct_seeds_;
+  rq.camera_vote_stamp = hyp_cam_vote_stamp_;
+  for (auto & sd : rq.direct_seeds) {sd.second.translation().z() = rq.base_z;}
+  for (auto & sd : rq.local_seeds) {sd.pose.translation().z() = rq.base_z;}
+  const ScanContext ctx = p_.scan_fn(rq);
+  if (!ctx.ran) {return;}
+  last_search_t_ = t;
+  ++attempts_;
+  if (regrid) {last_grid_t_ = t;}
+  hyp_direct_seeds_.clear();
+  hyps_.advance(ctx.stamp, ctx.have_odom ? &ctx.odom : nullptr, ctx.refine);
+  for (const auto & pr : ctx.proposals) {hyps_.propose(pr);}
+  const HypDecision d = hyps_.decide();
+  for (const auto & note : hyps_.takeNotes()) {act(CoordAction::Event, t, search_floor_, note);}   // marginal-acceptance hold (Fix 2)
+  if (t - last_hyp_log_t_ >= p_.hyp_log_period_s || d.kind == HypDecision::Accept) {
+    last_hyp_log_t_ = t;
+    act(CoordAction::Event, t, search_floor_, "hypotheses (" + search_reason_ + ", odometry " +
+      (hyps_.odometryUsed() ? "used" : "NOT available: scans are not independent evidence") + "): " + hyps_.summary() + " | " +
+      (d.kind == HypDecision::Accept ? "accept: " : "waiting: ") + d.why + (ctx.info.empty() ? "" : " | " + ctx.info));
+  }
+  if (search_reason_ == "crosscheck" && (t - t_search_start_) >= p_.crosscheck_timeout_s && d.kind != HypDecision::Accept) {
+    // The tracked hypothesis was propagated by odometry and re-fitted on every scan while the cross-check was open (the robot
+    // keeps moving while scans are gated), so it is where the robot is NOW; the pose snapshotted when the cross-check opened is
+    // not (it would re-initialise the localizer metres behind).
+    const Hypothesis * trk = hyps_.bestWithSource(kSrcTracked);
+    if (trk) {
+      Eigen::Isometry3d P = trk->pose;
+      if (static_cast<size_t>(search_floor_) < p_.floor_z.size()) {P.translation().z() = p_.floor_z[search_floor_];}
+      const double moved = (P.translation().head<2>() - crosscheck_tracked_.translation().head<2>()).norm();
+      act(CoordAction::Event, t, search_floor_, "camera cross-check unresolved after " + std::to_string(p_.crosscheck_timeout_s) +
+        " s (" + d.why + "): resuming with the tracked hypothesis (propagated and refined to the latest scan, " + std::to_string(moved) +
+        " m from the pose at the time of the alarm, cost " + std::to_string(trk->meanCost()) + ")");
+      hyp_mode_ = false;
+      search_inited_ = true;
+      finishInit(t, search_floor_, P, "cross-check unresolved, tracked pose kept");
+      return;
+    }
+    // the tracked pose stopped fitting the scans (it was pruned): the alarm was not a false one, so this is a lost search now
+    act(CoordAction::Event, t, search_floor_, "camera cross-check unresolved after " + std::to_string(p_.crosscheck_timeout_s) +
+      " s (" + d.why + ") and the tracked pose no longer fits the scans: continuing as a lost search (whole-floor grid)");
+    search_reason_ = "lost";
+    last_grid_t_ = -1e9;
+  }
+  if (d.kind != HypDecision::Accept) {return;}
+  char b[260];
+  std::snprintf(b, sizeof b, "RELOC_FIX reason %s path %s search_time %.2f s since_event %.2f s", search_reason_.c_str(),
+    hypSourceString(d.sources).c_str(), t - t_search_start_, t - (cold_ && t_cold_ >= 0.0 ? t_cold_ : t_last_good_));
+  act(CoordAction::Event, t, search_floor_, "search success (hypothesis tracking) after " + std::to_string(attempts_) + " scan(s): " + d.why);
+  act(CoordAction::Event, t, search_floor_, b);
+  hyp_mode_ = false;
+  cold_ = false;
+  search_inited_ = true;
+  Eigen::Isometry3d P = d.pose;
+  if (static_cast<size_t>(search_floor_) < p_.floor_z.size()) {P.translation().z() = p_.floor_z[search_floor_];}
+  finishInit(t, search_floor_, P, "hypothesis " + search_reason_);
+}
+
+bool FloorCoordinator::wantsCameraCheck(double t_now) const
+{
+  return p_.camera_crosscheck && p_.check_fn && state_ == CoordState::Tracking && have_pose_ && !need_first_ &&
+         (t_now - t_track_start_) >= p_.crosscheck_grace_s && bad_since_ < 0.0 && reject_since_ < 0.0;
+}
+
+void FloorCoordinator::onCameraCheck(double t_now, double stamp, int floor, const Eigen::Isometry3d & camera_pose)
+{
+  if (!wantsCameraCheck(t_now) || floor != floor_) {return;}
+  const Eigen::Isometry3d tracked = poseBefore(stamp);
+  if (crosscheckKfGateActive()) {
+    // Fix 3: the visual database only knows the mapping run; farther than crosscheck_kf_radius from every mapping keyframe of this floor
+    // any camera candidate is a look-alike. No check, no disagreement counted (and an open disagreement window is left as it is).
+    const double dkf = keyframeDistance(floor, tracked);
+    if (dkf > p_.crosscheck_kf_radius) {
+      if (!xcheck_paused_) {   // once per entry into the gated region
+        xcheck_paused_ = true;
+        char b[160];
+        std::snprintf(b, sizeof b, "camera cross-check paused: tracked pose %.1f m from map keyframes", dkf);
+        act(CoordAction::Event, t_now, floor, b);
+      }
+      return;
+    }
+    xcheck_paused_ = false;
+  }
+  const double dist = (camera_pose.translation().head<2>() - tracked.translation().head<2>()).norm();
+  const double dyaw = std::abs(std::atan2(std::sin(yawOf(camera_pose) - yawOf(tracked)), std::cos(yawOf(camera_pose) - yawOf(tracked))));
+  if (dist <= p_.crosscheck_dist && dyaw * 180.0 / M_PI <= p_.crosscheck_yaw_deg) {
+    disagree_t_.clear();   // the camera agrees with the tracked pose
+    return;
+  }
+  CheckRequest rq;
+  rq.floor = floor;
+  rq.stamp = stamp;
+  rq.camera_pose = camera_pose;
+  rq.tracked_pose = tracked;
+  if (static_cast<size_t>(floor) < p_.floor_z.size()) {rq.camera_pose.translation().z() = rq.tracked_pose.translation().z() = p_.floor_z[floor];}
+  const CheckOutcome o = p_.check_fn(rq);
+  if (!o.ran) {return;}
+  const bool cam_ok = o.cam_cost <= p_.crosscheck_max_cost && o.cam_inlier >= p_.crosscheck_min_inlier &&
+    o.cam_cost <= p_.crosscheck_cost_ratio * o.trk_cost + p_.crosscheck_abs_slack;
+  char b[260];
+  std::snprintf(b, sizeof b, "camera cross-check: camera pose %.2f m / %.0f deg from the tracked pose; LiDAR cost camera %.3f (inlier %.2f) vs tracked %.3f (inlier %.2f): %s",
+    dist, dyaw * 180.0 / M_PI, o.cam_cost, o.cam_inlier, o.trk_cost, o.trk_inlier, cam_ok ? "DISAGREEMENT counted" : "camera pose does not fit the scan as well, ignored");
+  act(CoordAction::Event, t_now, floor, b);
+  if (!cam_ok) {return;}
+  disagree_t_.push_back(t_now);
+  while (!disagree_t_.empty() && t_now - disagree_t_.front() > p_.crosscheck_window_s) {disagree_t_.pop_front();}
+  if (static_cast<int>(disagree_t_.size()) < p_.crosscheck_count) {return;}
+  disagree_t_.clear();
+  crosscheck_tracked_ = hist_.empty() ? tracked : hist_.back().second;
+  act(CoordAction::Event, t_now, floor, "camera cross-check: " + std::to_string(p_.crosscheck_count) +
+    " consistent disagreements within " + std::to_string(p_.crosscheck_window_s) + " s: tracked pose and camera pose both fit the map, opening hypothesis tracking");
+  t_last_good_ = t_now;
+  Seed sd;
+  sd.pose = crosscheck_tracked_;
+  sd.label = "tracked";
+  beginSearch(t_now, floor, "crosscheck", {sd});
+  hyp_direct_seeds_.push_back({kSrcTracked, crosscheck_tracked_});
+  hyp_direct_seeds_.push_back({kSrcCamera | 0u, camera_pose});
+  hyp_cam_vote_stamp_ = stamp;
+}
+
+void FloorCoordinator::forcePose(double t_now, int floor, const Eigen::Isometry3d & pose)
+{
+  if (floor < 0 || floor >= static_cast<int>(p_.T_map_floor.size())) {return;}
+  if (state_ != CoordState::Tracking || floor != floor_) {
+    act(CoordAction::Event, t_now, floor, "force_pose ignored (not tracking on that floor)");
+    return;
+  }
+  hist_.clear();
+  hist_.emplace_back(t_now, pose);
+  have_pose_ = true;
+  hint_T_ = pose;
+  hint_floor_ = floor_;
+  have_hint_ = true;
+  t_last_good_ = t_now;
+  last_progress_ = t_now;
+  act(CoordAction::Event, t_now, floor, "force_pose: the coordinator's belief is now " + fmtPose(pose) + " (kidnap emulation / wrong initialisation)");
 }
 
 void FloorCoordinator::tick(double t)
@@ -294,9 +494,9 @@ void FloorCoordinator::tick(double t)
     const bool timeout = t_map_ < 0.0 && (t - t_select_) >= p_.map_wait_timeout_s;
     if (map_ok || timeout) {
       if (timeout) {act(CoordAction::Event, t, target_, "WARNING: no floor_info for floor " + std::to_string(target_) + " within timeout, sending initialpose anyway");}
-      if (p_.search_enabled && p_.search_fn) {
+      if (canSearch()) {
         t_last_good_ = t;
-        beginSearch(t, target_, "switch", search_seeds_);
+        beginSearch(t, target_, cold_ ? "cold" : "switch", search_seeds_);
       } else {
         finishInit(t, target_, init_pose_j_, "transformed last good pose");
       }
@@ -312,8 +512,10 @@ void FloorCoordinator::tick(double t)
     bad_since_ = -1.0;
     need_first_ = true;
     scans_since_progress_ = 0;
+    qualityBlock();
+    xcheck_paused_ = false;
     act(CoordAction::Event, t, floor_, "scans resumed on floor " + std::to_string(floor_));
-  } else if (state_ == CoordState::Tracking && p_.search_enabled && p_.search_fn && !need_first_ && have_pose_ &&
+  } else if (state_ == CoordState::Tracking && canSearch() && !need_first_ && have_pose_ &&
     scans_since_progress_ >= 3 &&
     (t - last_progress_) > (post_switch_ ? p_.post_switch_lost_timeout_s : p_.lost_timeout_s))
   {
@@ -328,6 +530,7 @@ bool FloorCoordinator::onScan(double t_now, double stamp)
   if (state_ != CoordState::Tracking) {return false;}
   if (need_first_) {
     accept_from_ = stamp;
+    t_track_start_ = t_now;
     need_first_ = false;
     last_progress_ = t_now;
     scans_since_progress_ = 0;
@@ -371,7 +574,7 @@ void FloorCoordinator::onAlignment(double t_now, double fitness, double stamp)
   const double need = verifying ? p_.verify_bad_s : p_.fit_bad_s;
   // a pose the map verification confirmed within the last second is not a lost localizer, whatever its score
   const bool confirmed = p_.verify_fn && (t_now - last_verify_ok_t_) < 1.0;
-  if (t_now - bad_since_ >= need && p_.search_enabled && p_.search_fn && !confirmed) {
+  if (t_now - bad_since_ >= need && canSearch() && !confirmed) {
     char b[200];
     std::snprintf(b, sizeof b, "localizer lost: poor match (fitness %.3f > %.3f for %.1f s) while still producing poses%s", fitness,
       p_.fit_bad_score, t_now - bad_since_, verifying ? " (right after a search re-initialisation)" : "");
@@ -385,7 +588,16 @@ void FloorCoordinator::onAlignment(double t_now, double fitness, double stamp)
 
 bool FloorCoordinator::onPose(double t_now, double stamp, const Eigen::Isometry3d & T)
 {
-  if (state_ != CoordState::Tracking || need_first_ || stamp < accept_from_ - 1e-9) {return false;}
+  if (state_ != CoordState::Tracking || need_first_ || stamp < accept_from_ - 1e-9) {
+    qualityBlock();   // Fix 1: nothing is judged (and the grace restarts) while the coordinator is not tracking
+    return false;
+  }
+  {
+    // a gap in the PUBLISHED pose stream (scans the verification withheld count as missing, as do scans the localizer never answered)
+    const bool gap = q_last_stamp_ >= 0.0 && (stamp - q_last_stamp_) > p_.quality_gap_s;
+    if (!have_pose_ || gap) {qualityBlock();}
+    if (q_grace_start_ < 0.0) {q_grace_start_ = t_now;}
+  }
   // Map verification of a suspicious pose (fitness of this scan far above the recent healthy level). It comes before the
   // poor-fit rule: a pose that the map confirms (degenerate corridor, fitness 0.09 with 0.2 m error) is published and is
   // not declared lost; a rejected one is withheld.
@@ -436,7 +648,7 @@ bool FloorCoordinator::onPose(double t_now, double stamp, const Eigen::Isometry3
             if (reject_since_ < 0.0) {reject_since_ = t_now;}
             last_progress_ = t_now;   // the localizer is alive (the verification owns the decision, not the no-pose timeout)
             scans_since_progress_ = 0;
-            if (t_now - reject_since_ >= p_.verify_patience_s && p_.search_enabled && p_.search_fn) {
+            if (t_now - reject_since_ >= p_.verify_patience_s && canSearch()) {
               Seed sd; sd.pose = poseBefore(reject_since_ - 0.5); sd.label = "before_rejected";
               t_last_good_ = reject_since_;
               reject_since_ = -1.0;
@@ -450,10 +662,15 @@ bool FloorCoordinator::onPose(double t_now, double stamp, const Eigen::Isometry3
         verified_ok = true;
         last_verify_ok_t_ = t_now;
         bad_since_ = -1.0;
+        if (qualityUpdate(t_now, stamp, T, o)) {   // Fix 1: confirmed, but sustained poor quality near the mapped places => lost
+          reject_since_ = -1.0;
+          return false;
+        }
       }
     }
     reject_since_ = -1.0;
   }
+  if (!verified_ok) {qualityClear();}   // no verification result for this scan (not suspect / could not verify): the streak is broken
   if (bad_since_ >= 0.0 && !verified_ok) {return false;}   // the localizer itself reports a poor match: do not publish / remember this pose
   hist_.emplace_back(stamp, T);
   while (!hist_.empty() && stamp - hist_.front().first > p_.history_s) {hist_.pop_front();}
@@ -465,6 +682,72 @@ bool FloorCoordinator::onPose(double t_now, double stamp, const Eigen::Isometry3
   t_last_good_ = t_now;
   scans_since_progress_ = 0;
   post_switch_ = false;
+  q_last_stamp_ = stamp;   // Fix 1: the published pose stream continues
+  return true;
+}
+
+double FloorCoordinator::keyframeDistance(int floor, const Eigen::Isometry3d & T) const
+{
+  if (floor < 0 || static_cast<size_t>(floor) >= p_.keyframes_xy.size() || p_.keyframes_xy[floor].empty()) {return -1.0;}
+  const double x = T.translation().x(), y = T.translation().y();
+  double best = 1e18;
+  for (const auto & k : p_.keyframes_xy[floor]) {best = std::min(best, (k.first - x) * (k.first - x) + (k.second - y) * (k.second - y));}
+  return std::sqrt(best);
+}
+
+void FloorCoordinator::qualityClear()
+{
+  q_win_.clear();
+  q_poor_since_ = -1.0;
+}
+
+void FloorCoordinator::qualityBlock()
+{
+  qualityClear();
+  q_grace_start_ = -1.0;
+  q_last_stamp_ = -1.0;
+}
+
+bool FloorCoordinator::qualityUpdate(double t_now, double stamp, const Eigen::Isometry3d & T, const VerifyOutcome & o)
+{
+  (void)stamp;
+  if (!p_.quality_gate_enabled) {return false;}
+  if (q_grace_start_ < 0.0) {q_grace_start_ = t_now;}
+  if ((t_now - q_grace_start_) < p_.quality_grace_s || (t_now - t_resume_) < p_.quality_grace_s) {   // grace after a resume / gap / transition
+    qualityClear();
+    return false;
+  }
+  q_win_.emplace_back(o.loc_cost, o.loc_inlier);
+  while (static_cast<int>(q_win_.size()) > std::max(1, p_.quality_window_scans)) {q_win_.pop_front();}
+  auto median = [this](bool inlier) {
+    std::vector<double> v;
+    v.reserve(q_win_.size());
+    for (const auto & q : q_win_) {v.push_back(inlier ? q.second : q.first);}
+    std::sort(v.begin(), v.end());
+    const size_t n = v.size();
+    return (n % 2 == 1) ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+  };
+  const double m_cost = median(false), m_inlier = median(true);
+  const double dkf = keyframeDistance(floor_, T);
+  const bool support = dkf >= 0.0 && dkf <= p_.quality_kf_radius;   // judged only close to the mapped places
+  const bool poor = support && (m_inlier < p_.quality_inlier_min || m_cost > p_.quality_cost_max);
+  if (!poor) {
+    q_poor_since_ = -1.0;
+    return false;
+  }
+  if (q_poor_since_ < 0.0) {q_poor_since_ = t_now;}
+  if ((t_now - q_poor_since_) < p_.quality_persist_s - 1e-6 || !canSearch()) {return false;}
+  char b[240];
+  std::snprintf(b, sizeof b, "localizer lost: sustained poor tracking quality (median inlier %.2f cost %.2f over %.1f s, %.1f m from map keyframes)",
+    m_inlier, m_cost, t_now - q_poor_since_, dkf);
+  act(CoordAction::Event, t_now, floor_, b);
+  Seed sd;
+  sd.pose = poseBefore(q_poor_since_ - 0.5);
+  sd.label = "before_poor_quality";
+  t_last_good_ = q_poor_since_;
+  bad_since_ = -1.0;
+  qualityBlock();
+  beginSearch(t_now, floor_, "lost", {sd});
   return true;
 }
 
@@ -486,6 +769,7 @@ CoordinatorParams loadCoordinatorParamsFromMap(const std::string & map_dir)
   const size_t n = man["floors"].size();
   p.T_map_floor.assign(n, Eigen::Isometry3d::Identity());
   p.floor_z.assign(n, 0.0);
+  p.keyframes_xy.assign(n, {});
   const fs::path ft = fs::path(map_dir) / "fused" / "floor_transforms.yaml";
   std::vector<bool> have(n, false);
   if (fs::exists(ft)) {
@@ -516,7 +800,10 @@ CoordinatorParams loadCoordinatorParamsFromMap(const std::string & map_dir)
       std::string c;
       std::vector<std::string> v;
       while (std::getline(ss, c, ',')) {v.push_back(c);}
-      if (v.size() >= 6) {zs.push_back(std::stod(v[5]));}
+      if (v.size() >= 6) {
+        zs.push_back(std::stod(v[5]));
+        p.keyframes_xy[i].emplace_back(std::stod(v[3]), std::stod(v[4]));   // x, y in the floor frame (map-support proxy of Fix 1 / Fix 3)
+      }
     }
     if (zs.empty()) {throw std::runtime_error(std::string("no keyframes in ") + d);}
     std::nth_element(zs.begin(), zs.begin() + zs.size() / 2, zs.end());

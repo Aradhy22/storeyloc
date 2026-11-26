@@ -14,18 +14,21 @@ struct Building
   std::vector<double> floor_z;             // indexed by floor index
   double elev_x = 0.0, elev_y = 0.0;       // elevator centre (world xy)
   std::vector<double> cabin_z_per_floor;   // indexed by floor index
+  double off_x = 0.0, off_y = 0.0, off_z = 0.0;  // rig model pose; joint cmd = world pose - offset
 };
 
 struct Segment
 {
-  enum Type { HOLD, WALK, TURN, STAIRS, ELEVATOR };
+  enum Type { HOLD, WALK, TURN, STAIRS, ELEVATOR, CRUISE };
   Type type = HOLD;
   double seconds = 0.0;      // hold
   double speed = 0.0;        // walk / stairs (0 -> default)
   double yaw_deg = 0.0;      // turn (relative)
   double door_wait = 3.0;    // elevator
   int to_floor = 0;          // stairs / elevator
-  std::vector<std::array<double, 2>> pts;  // walk: [to]; stairs: path
+  std::vector<std::array<double, 2>> pts;  // walk: [to]; stairs/cruise: path
+  double ramp = 2.0;         // cruise: accel/decel ramp time [s]
+  double fillet = -1.0;      // cruise: corner rounding radius (<0 -> Params::fillet_radius)
 };
 
 struct Start

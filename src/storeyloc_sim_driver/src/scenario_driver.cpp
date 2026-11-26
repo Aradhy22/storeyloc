@@ -75,7 +75,8 @@ private:
           init_x_, init_y_, init_z_, init_yaw_, engage_seconds_);
       }
       // engage the joint controllers at the current pose before any motion
-      pub(px_, init_x_); pub(py_, init_y_); pub(pz_, init_z_); pub(pyaw_, init_yaw_);
+      pub(px_, init_x_ - building_.off_x); pub(py_, init_y_ - building_.off_y);
+      pub(pz_, init_z_ - building_.off_z); pub(pyaw_, init_yaw_);
       pub(pcab_, 0.0);
       if ((now - engage_t0_).seconds() < engage_seconds_) {return;}
       p_.has_initial_pose = true;
@@ -86,7 +87,8 @@ private:
     }
     const double t = (now - t0_).seconds();
     const auto s = traj_.sample(t);
-    pub(px_, s.x); pub(py_, s.y); pub(pz_, s.z); pub(pyaw_, s.yaw); pub(pcab_, s.cab);
+    pub(px_, s.x - building_.off_x); pub(py_, s.y - building_.off_y); pub(pz_, s.z - building_.off_z);
+    pub(pyaw_, s.yaw); pub(pcab_, s.cab);
     if (++count_ % state_div_ == 0) {
       char buf[256];
       std::snprintf(buf, sizeof buf,

@@ -1,0 +1,11 @@
+# Parameters for the StoreyLoc simulator recordings (tuned on data/sim/long_corridor/c01 only).
+# Equivalent to profile:=sim_rig. Usage: ros2 run storeyloc_vio vio_node --ros-args --params-file <this file>
+vio_node:
+  ros__parameters:
+    profile: sim_rig
+    # explicit values (identical to the profile, listed for transparency)
+    accel_noise_scale_x: 50.0   # rig vibration along its travel axis, ~0.11 m/s^2/sqrt(Hz) equivalent
+    vo_cov_scale: 0.4           # VO covariance is conservative (median NEES 0.43 of 3)
+    init_window_s: 4.0
+    gyro_bias_walk: 2.0e-6      # simulated bias is constant per run
+    static_gyro_bias_std_floor: 1.0e-6   # prior std from the window statistics

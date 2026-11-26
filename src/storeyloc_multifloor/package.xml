@@ -14,10 +14,12 @@
   <depend>geometry_msgs</depend>
   <depend>std_msgs</depend>
   <depend>diagnostic_msgs</depend>
+  <depend>nav_msgs</depend>
   <depend>storeyloc_interfaces</depend>
   <depend>eigen</depend>
   <depend>yaml-cpp</depend>
   <depend>storeyloc_map_server</depend>
+  <depend>storeyloc_reloc</depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
 

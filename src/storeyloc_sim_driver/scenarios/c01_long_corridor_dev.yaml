@@ -1,0 +1,15 @@
+# long_corridor dev run c01: room A start, 5 s still, drive to room B at ~1.0 m/s with a +-0.3 m lateral
+# weave and two 3 s stops in mid-corridor (x=-20, x=+20), 180 deg turn in room B, return at 1.0 m/s.
+start: {floor: 0, xy: [-53.0, 0.0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 5.0}
+  - cruise: {path: [[-50, 0], [-35, 0.3], [-20, 0]], speed: 1, fillet: 3}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-6.67, 0.3], [6.67, -0.3], [20, 0]], speed: 1, fillet: 3}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[31, 0.3], [42, -0.3], [53, 0]], speed: 1, fillet: 3}
+  - hold: {seconds: 1.0}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 1.0}
+  - cruise: {path: [[41.22, 0.3], [29.44, -0.3], [17.67, 0.3], [5.89, -0.3], [-5.89, 0.3], [-17.67, -0.3], [-29.44, 0.3], [-41.22, -0.3], [-53, 0]], speed: 1, fillet: 3}
+  - hold: {seconds: 2.0}

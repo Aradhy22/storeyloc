@@ -131,6 +131,7 @@ const char * segmentTypeName(Segment::Type t)
     case Segment::WALK: return "walk";
     case Segment::TURN: return "turn";
     case Segment::STAIRS: return "stairs";
+    case Segment::CRUISE: return "cruise";
     case Segment::ELEVATOR: return "elevator";
   }
   return "unknown";
@@ -222,6 +223,37 @@ struct Builder
     if (stairs) {floor = to_floor;}
   }
 
+  // Rest-to-rest walk along a polyline with a constant-speed cruise phase. Velocity ramps
+  // use v = V*(3u^2-2u^3) over `ramp` seconds (continuous accel, zero at both ends).
+  void cruise(const std::vector<P2> & pts_in, double V, double ramp, double fillet)
+  {
+    auto pts = pts_in;
+    pts.insert(pts.begin(), P2{cur.x, cur.y});
+    const Path pa = buildPath(pts, fillet);
+    if (pa.length < 1e-6) {return;}
+    const double h0 = pa.h.front();
+    turnBy(wrapPi(h0 - cur.yaw));
+    const auto s0 = cur;
+    const double L = pa.length;
+    const double Ta = std::min(ramp, L / V);   // ramps need V*Ta of the path
+    const double T = Ta + L / V;
+    add(T, [pa, s0, L, V, Ta, T, h0](double tau) {
+        auto ramp_s = [V, Ta](double t) {   // distance covered in the first t<=Ta of a ramp
+            const double u = t / Ta; return V * Ta * (u * u * u - 0.5 * u * u * u * u);
+          };
+        double sd;
+        if (tau < Ta) {sd = ramp_s(tau);}
+        else if (tau > T - Ta) {sd = L - ramp_s(T - tau);}
+        else {sd = 0.5 * V * Ta + V * (tau - Ta);}
+        double x, y, h;
+        pa.eval(sd, x, y, h);
+        auto q = s0; q.x = x; q.y = y; q.yaw = s0.yaw + (h - h0);
+        return q;
+      }, floor, false);
+    cur.x = pa.x.back(); cur.y = pa.y.back();
+    cur.yaw = s0.yaw + (pa.h.back() - h0);
+  }
+
   void elevator(const Segment & sg)
   {
     const double tx = b.elev_x, ty = b.elev_y;
@@ -290,6 +322,12 @@ Trajectory Trajectory::build(const Scenario & sc, const Building & b, const Para
           if (sg.pts.empty()) {throw std::runtime_error("stairs needs 'path'");}
           const double sp = sg.speed > 0 ? sg.speed : p.default_stairs_speed;
           bd.path(sg.pts, sp, bd.floorZ(sg.to_floor), true, sg.to_floor);
+          break;
+        }
+      case Segment::CRUISE: {
+          if (sg.pts.empty()) {throw std::runtime_error("cruise needs 'path'");}
+          const double sp = sg.speed > 0 ? sg.speed : p.default_walk_speed;
+          bd.cruise(sg.pts, sp, sg.ramp, sg.fillet >= 0 ? sg.fillet : p.fillet_radius);
           break;
         }
       case Segment::ELEVATOR: bd.elevator(sg); break;

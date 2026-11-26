@@ -1,0 +1,15 @@
+# Long-tunnel world (300 m corridor; no end wall within the 100 m lidar range for |x| < 50). Generate with
+#   python3 scripts/generate_long_corridor.py config/buildings/long_tunnel.yaml worlds/long_tunnel
+# (worlds/long_tunnel_b is the same world with the rig starting in room B, see long_tunnel_b.yaml).
+name: long_tunnel
+seed: 11
+corridor_length: 300.0
+corridor_width: 2.8
+height: 3.3
+flat_length: 290.0
+imu:   # consumer MEMS, same as long_corridor
+  gyro_noise: 0.003
+  gyro_bias_stddev: 0.003
+  accel_noise: 0.03
+  accel_bias_stddev: 0.05
+rig_offset: [-153.0, 0.0, 1.0]   # gantry starts at the scenario start pose (room A)

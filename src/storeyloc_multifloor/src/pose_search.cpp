@@ -166,10 +166,76 @@ double costOf(const DistanceField & df, const std::vector<Eigen::Vector3d> & pts
 
 namespace
 {
+/// Pattern search on (x, y, z, yaw) from `c` (cost filled in).
+Cand patternRefine(const DistanceField & df, const std::vector<Eigen::Vector3d> & pts, Cand c, const SearchParams & p)
+{
+  double sxy = 0.4, sz = 0.05, sa = 8.0 * M_PI / 180.0;
+  double cur = costOf(df, pts, c.x, c.y, c.z, c.yaw, p.clip, p.inlier_dist, nullptr);
+  for (int it = 0; it < 120 && sxy > 0.005; ++it) {
+    bool improved = false;
+    const double mv[10][4] = {{sxy, 0, 0, 0}, {-sxy, 0, 0, 0}, {0, sxy, 0, 0}, {0, -sxy, 0, 0},
+      {0, 0, sz, 0}, {0, 0, -sz, 0}, {0, 0, 0, sa}, {0, 0, 0, -sa}, {sxy, sxy, 0, 0}, {-sxy, -sxy, 0, 0}};
+    for (const auto & m : mv) {
+      const double n = costOf(df, pts, c.x + m[0], c.y + m[1], c.z + m[2], c.yaw + m[3], p.clip, p.inlier_dist, nullptr);
+      if (n < cur - 1e-9) {cur = n; c.x += m[0]; c.y += m[1]; c.z += m[2]; c.yaw = wrap(c.yaw + m[3]); improved = true;}
+    }
+    if (!improved) {sxy *= 0.5; sz *= 0.5; sa *= 0.5;}
+  }
+  c.cost = cur;
+  return c;
+}
+
+/// NMS over scored coarse candidates + pattern-search refinement of the best `n` distinct ones (sorted by cost).
+std::vector<Cand> refineTop(const DistanceField & df, const std::vector<Eigen::Vector3d> & pts, std::vector<Cand> cands,
+  const SearchParams & p, int n)
+{
+  std::sort(cands.begin(), cands.end(), [](const Cand & a, const Cand & b) {return a.cost < b.cost;});
+  std::vector<Cand> starts;
+  for (const auto & c : cands) {
+    bool dup = false;
+    for (const auto & s : starts) {
+      if (std::hypot(c.x - s.x, c.y - s.y) < p.nms_dist && std::abs(wrap(c.yaw - s.yaw)) < p.nms_yaw) {dup = true; break;}
+    }
+    if (!dup) {starts.push_back(c);}
+    if (static_cast<int>(starts.size()) >= n) {break;}
+  }
+  std::vector<Cand> refined;
+  for (auto c : starts) {refined.push_back(patternRefine(df, pts, c, p));}
+  std::sort(refined.begin(), refined.end(), [](const Cand & a, const Cand & b) {return a.cost < b.cost;});
+  return refined;
+}
+
+/// Pattern search that never leaves the box around the start (radius, yaw_range, 0.1 m in z).
+Cand patternRefineBounded(const DistanceField & df, const std::vector<Eigen::Vector3d> & pts, Cand c, const SearchParams & p,
+  double radius, double yaw_range)
+{
+  const Cand c0 = c;
+  double sxy = std::min(0.2, std::max(0.02, radius / 2.0)), sz = 0.03, sa = std::min(4.0 * M_PI / 180.0, std::max(0.5 * M_PI / 180.0, yaw_range / 2.0));
+  double cur = costOf(df, pts, c.x, c.y, c.z, c.yaw, p.clip, p.inlier_dist, nullptr);
+  auto inside = [&](double x, double y, double z, double yaw) {
+    return std::hypot(x - c0.x, y - c0.y) <= radius + 1e-9 && std::abs(wrap(yaw - c0.yaw)) <= yaw_range + 1e-9 &&
+           std::abs(z - c0.z) <= 0.1 + 1e-9;
+  };
+  for (int it = 0; it < 80 && sxy > 0.004; ++it) {
+    bool improved = false;
+    const double mv[10][4] = {{sxy, 0, 0, 0}, {-sxy, 0, 0, 0}, {0, sxy, 0, 0}, {0, -sxy, 0, 0},
+      {0, 0, sz, 0}, {0, 0, -sz, 0}, {0, 0, 0, sa}, {0, 0, 0, -sa}, {sxy, sxy, 0, 0}, {-sxy, -sxy, 0, 0}};
+    for (const auto & m : mv) {
+      const double x = c.x + m[0], y = c.y + m[1], z = c.z + m[2], yaw = c.yaw + m[3];
+      if (!inside(x, y, z, yaw)) {continue;}
+      const double n = costOf(df, pts, x, y, z, yaw, p.clip, p.inlier_dist, nullptr);
+      if (n < cur - 1e-9) {cur = n; c.x = x; c.y = y; c.z = z; c.yaw = wrap(yaw); improved = true;}
+    }
+    if (!improved) {sxy *= 0.5; sz *= 0.5; sa *= 0.5;}
+  }
+  c.cost = cur;
+  return c;
+}
+
 /// Shared second half of the search: NMS over the scored coarse candidates, pattern-search refinement of the best few,
 /// then the acceptance tests (fit quality, ambiguity).
 SearchResult refineAndDecide(const DistanceField & df, const std::vector<Eigen::Vector3d> & pts, std::vector<Cand> cands,
-  const SearchParams & p, size_t n_candidates)
+  const SearchParams & p, size_t n_candidates, std::vector<Cand> * refined_out = nullptr)
 {
   SearchResult res;
   res.n_candidates = n_candidates;
@@ -186,23 +252,9 @@ SearchResult refineAndDecide(const DistanceField & df, const std::vector<Eigen::
   }
   // refinement: pattern search on (x, y, z, yaw)
   std::vector<Cand> refined;
-  for (auto c : starts) {
-    double sxy = 0.4, sz = 0.05, sa = 8.0 * M_PI / 180.0;
-    double cur = costOf(df, pts, c.x, c.y, c.z, c.yaw, p.clip, p.inlier_dist, nullptr);
-    for (int it = 0; it < 120 && sxy > 0.005; ++it) {
-      bool improved = false;
-      const double mv[10][4] = {{sxy, 0, 0, 0}, {-sxy, 0, 0, 0}, {0, sxy, 0, 0}, {0, -sxy, 0, 0},
-        {0, 0, sz, 0}, {0, 0, -sz, 0}, {0, 0, 0, sa}, {0, 0, 0, -sa}, {sxy, sxy, 0, 0}, {-sxy, -sxy, 0, 0}};
-      for (const auto & m : mv) {
-        const double n = costOf(df, pts, c.x + m[0], c.y + m[1], c.z + m[2], c.yaw + m[3], p.clip, p.inlier_dist, nullptr);
-        if (n < cur - 1e-9) {cur = n; c.x += m[0]; c.y += m[1]; c.z += m[2]; c.yaw = wrap(c.yaw + m[3]); improved = true;}
-      }
-      if (!improved) {sxy *= 0.5; sz *= 0.5; sa *= 0.5;}
-    }
-    c.cost = cur;
-    refined.push_back(c);
-  }
+  for (auto c : starts) {refined.push_back(patternRefine(df, pts, c, p));}
   std::sort(refined.begin(), refined.end(), [](const Cand & a, const Cand & b) {return a.cost < b.cost;});
+  if (refined_out) {*refined_out = refined;}
   const Cand & best = refined.front();
   costOf(df, pts, best.x, best.y, best.z, best.yaw, p.clip, p.inlier_dist, &res.inlier);
   res.cost = best.cost;
@@ -280,9 +332,11 @@ SearchResult searchPose(const DistanceField & df, const std::vector<Eigen::Vecto
 }
 
 SearchResult searchPoseGlobal(const DistanceField & df, const std::vector<Eigen::Vector3d> & scan_lidar, double base_z,
-  const SearchParams & p, double step, double yaw_step)
+  const SearchParams & p, double step, double yaw_step, const std::vector<Eigen::Isometry3d> * candidates,
+  std::vector<SearchResult> * candidate_results)
 {
   SearchResult res;
+  if (candidate_results) {candidate_results->clear();}
   if (df.empty()) {res.why = "no map"; return res;}
   std::vector<Eigen::Vector3d> pts;
   if (!prepare(scan_lidar, p, &pts)) {res.why = "too few scan points"; return res;}
@@ -301,7 +355,129 @@ SearchResult searchPoseGlobal(const DistanceField & df, const std::vector<Eigen:
   }
   const size_t n = cands.size();
   if (n == 0) {res.why = "empty search grid"; return res;}
-  return refineAndDecide(df, pts, std::move(cands), p, n);
+  std::vector<Cand> refined;
+  res = refineAndDecide(df, pts, std::move(cands), p, n, candidates ? &refined : nullptr);
+  if (candidates && candidate_results) {
+    for (const auto & cp : *candidates) {
+      SearchResult r;
+      r.n_candidates = n;
+      Cand c{cp.translation().x(), cp.translation().y(), cp.translation().z(),
+        std::atan2(cp.linear()(1, 0), cp.linear()(0, 0)), 0.0};
+      c = patternRefine(df, pts, c, p);
+      r.cost = c.cost;
+      costOf(df, pts, c.x, c.y, c.z, c.yaw, p.clip, p.inlier_dist, &r.inlier);
+      r.pose = Eigen::Isometry3d::Identity();
+      r.pose.linear() = Eigen::AngleAxisd(c.yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+      r.pose.translation() = Eigen::Vector3d(c.x, c.y, c.z);
+      // ambiguity guard: the best whole-floor candidate (refined) farther than far_dist / far_yaw from this pose
+      for (const auto & o : refined) {   // sorted by cost
+        if (std::hypot(o.x - c.x, o.y - c.y) > p.cand_far_dist || std::abs(wrap(o.yaw - c.yaw)) > p.cand_far_yaw) {r.far_cost = o.cost; break;}
+      }
+      r.ok = true;
+      r.why = "ok";
+      if (r.inlier < p.min_inlier) {r.ok = false; r.why = "poor fit (inlier fraction below threshold)";}
+      else if (r.cost > p.max_cost) {r.ok = false; r.why = "poor fit (mean point-to-map distance above threshold)";}
+      else if (r.far_cost >= 0.0 && r.far_cost < p.ambiguity_ratio * r.cost) {r.ok = false; r.why = "ambiguous (a far candidate fits almost as well)";}
+      candidate_results->push_back(r);
+    }
+  }
+  return res;
+}
+
+ScanScorer::ScanScorer(const DistanceField & df, const std::vector<Eigen::Vector3d> & scan_lidar, const SearchParams & p)
+: df_(df), p_(p)
+{
+  valid_ = !df.empty() && prepare(scan_lidar, p, &pts_);
+}
+
+bool ScanScorer::score(const Eigen::Isometry3d & pose, double * cost, double * inlier) const
+{
+  if (!valid_) {return false;}
+  const double yaw = std::atan2(pose.linear()(1, 0), pose.linear()(0, 0));
+  double in = 0.0;
+  const double c = costOf(df_, pts_, pose.translation().x(), pose.translation().y(), pose.translation().z(), yaw, p_.clip,
+      p_.inlier_dist, &in);
+  if (cost) {*cost = c;}
+  if (inlier) {*inlier = in;}
+  return true;
+}
+
+Refined ScanScorer::finish(double x, double y, double z, double yaw, double cost) const
+{
+  Refined r;
+  r.ok = true;
+  r.cost = cost;
+  costOf(df_, pts_, x, y, z, yaw, p_.clip, p_.inlier_dist, &r.inlier);
+  r.pose = Eigen::Isometry3d::Identity();
+  r.pose.linear() = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+  r.pose.translation() = Eigen::Vector3d(x, y, z);
+  // flatness along the body axes
+  const double cs = std::cos(yaw), sn = std::sin(yaw), d = p_.flat_shift;
+  double worst = 1e9;
+  for (int axis = 0; axis < 2; ++axis) {
+    const double ax = axis == 0 ? cs : -sn, ay = axis == 0 ? sn : cs;
+    const double cp = costOf(df_, pts_, x + d * ax, y + d * ay, z, yaw, p_.clip, p_.inlier_dist, nullptr);
+    const double cm = costOf(df_, pts_, x - d * ax, y - d * ay, z, yaw, p_.clip, p_.inlier_dist, nullptr);
+    worst = std::min(worst, std::min(cp, cm) - cost);
+  }
+  r.flat_delta = worst;
+  return r;
+}
+
+Refined ScanScorer::refine(const Eigen::Isometry3d & start, double radius, double yaw_range) const
+{
+  if (!valid_) {return Refined{};}
+  Cand c{start.translation().x(), start.translation().y(), start.translation().z(),
+    std::atan2(start.linear()(1, 0), start.linear()(0, 0)), 0.0};
+  c = patternRefineBounded(df_, pts_, c, p_, radius, yaw_range);
+  return finish(c.x, c.y, c.z, c.yaw, c.cost);
+}
+
+std::vector<Refined> ScanScorer::gridCandidates(double base_z, double step, double yaw_step, int n) const
+{
+  std::vector<Refined> out;
+  if (!valid_) {return out;}
+  Eigen::Vector3d lo, hi;
+  df_.bounds(&lo, &hi);
+  std::vector<Cand> cands;
+  const int na = std::max(1, static_cast<int>(std::round(2.0 * M_PI / yaw_step)));
+  for (double x = lo.x(); x <= hi.x(); x += step) {
+    for (double y = lo.y(); y <= hi.y(); y += step) {
+      for (int ia = 0; ia < na; ++ia) {
+        Cand c{x, y, base_z, wrap(ia * 2.0 * M_PI / na), 0.0};
+        c.cost = costOf(df_, pts_, c.x, c.y, c.z, c.yaw, p_.clip, p_.inlier_dist, nullptr);
+        cands.push_back(c);
+      }
+    }
+  }
+  for (const auto & c : refineTop(df_, pts_, std::move(cands), p_, n)) {out.push_back(finish(c.x, c.y, c.z, c.yaw, c.cost));}
+  return out;
+}
+
+std::vector<Refined> ScanScorer::localCandidates(const std::vector<Seed> & seeds, double radius, double yaw_range, int n) const
+{
+  std::vector<Refined> out;
+  if (!valid_ || seeds.empty()) {return out;}
+  const double step = std::max(p_.step, radius / 8.0);
+  std::vector<Cand> cands;
+  for (const auto & sd : seeds) {
+    const double sx = sd.pose.translation().x(), sy = sd.pose.translation().y(), sz = sd.pose.translation().z();
+    const double syaw = std::atan2(sd.pose.linear()(1, 0), sd.pose.linear()(0, 0));
+    const int nk = static_cast<int>(std::floor(radius / step));
+    const int ny = static_cast<int>(std::round(yaw_range / p_.yaw_step));
+    for (int iy = -nk; iy <= nk; ++iy) {
+      for (int ix = -nk; ix <= nk; ++ix) {
+        if (std::hypot(ix * step, iy * step) > radius + 1e-9) {continue;}
+        for (int ia = -ny; ia <= ny; ++ia) {
+          Cand c{sx + ix * step, sy + iy * step, sz, wrap(syaw + ia * p_.yaw_step), 0.0};
+          c.cost = costOf(df_, pts_, c.x, c.y, c.z, c.yaw, p_.clip, p_.inlier_dist, nullptr);
+          cands.push_back(c);
+        }
+      }
+    }
+  }
+  for (const auto & c : refineTop(df_, pts_, std::move(cands), p_, n)) {out.push_back(finish(c.x, c.y, c.z, c.yaw, c.cost));}
+  return out;
 }
 
 }  // namespace storeyloc

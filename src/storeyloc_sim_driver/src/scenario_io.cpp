@@ -48,6 +48,13 @@ Scenario loadScenario(const std::string & path)
       s.type = Segment::STAIRS; s.to_floor = v["to_floor"].as<int>();
       for (const auto & p : v["path"]) {s.pts.push_back(xy(p));}
       if (v["speed"]) {s.speed = v["speed"].as<double>();}
+    } else if (key == "cruise") {
+      // rest -> constant-speed cruise -> rest along a polyline (smooth velocity ramps)
+      s.type = Segment::CRUISE;
+      for (const auto & p : v["path"]) {s.pts.push_back(xy(p));}
+      if (v["speed"]) {s.speed = v["speed"].as<double>();}
+      if (v["ramp"]) {s.ramp = v["ramp"].as<double>();}
+      if (v["fillet"]) {s.fillet = v["fillet"].as<double>();}
     } else if (key == "elevator") {
       s.type = Segment::ELEVATOR; s.to_floor = v["to_floor"].as<int>();
       if (v["door_wait"]) {s.door_wait = v["door_wait"].as<double>();}
@@ -87,6 +94,10 @@ Building loadBuilding(const std::string & path)
       if (b.cabin_z_per_floor.size() <= idx) {b.cabin_z_per_floor.resize(idx + 1, 0.0);}
       b.cabin_z_per_floor[idx] = it.value().get<double>();
     }
+  }
+  if (j.contains("rig") && j["rig"].contains("model_offset")) {
+    const auto & o = j["rig"]["model_offset"];
+    b.off_x = o.at(0).get<double>(); b.off_y = o.at(1).get<double>(); b.off_z = o.at(2).get<double>();
   }
   return b;
 }

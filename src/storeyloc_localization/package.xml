@@ -15,5 +15,8 @@
   <exec_depend>rosbag2_py</exec_depend>
   <exec_depend>ros2bag</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>storeyloc_vio</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

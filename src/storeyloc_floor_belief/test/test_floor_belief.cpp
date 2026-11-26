@@ -821,6 +821,79 @@ TEST(FloorBeliefRound2, OverlappingZonesKindFollowsTheWalkingSpeed)
   EXPECT_EQ(run(false), "elevator") << "standing in the overlap";
 }
 
+// --- cold start: the initial floor from absolute pressure vs per-floor mapping references -------------------------------------
+TEST(ColdStart, FloorFromPressureNearestReference)
+{
+  const std::vector<double> ref = {kP0, kP0 - 42.0, kP0 - 84.0};
+  double m = 0;
+  EXPECT_EQ(floorFromPressure(ref, kP0 + 3.0, &m), 0);
+  EXPECT_NEAR(m, 45.0 - 3.0, 1e-9);   // nearest 3 Pa (floor 0), second nearest 45 Pa (floor 1)
+  EXPECT_EQ(floorFromPressure(ref, kP0 - 41.0), 1);
+  EXPECT_EQ(floorFromPressure(ref, kP0 - 100.0), 2);
+  EXPECT_EQ(floorFromPressure({}, 1.0), -1);
+  // the decision flips at the midpoint between two references
+  EXPECT_EQ(floorFromPressure(ref, kP0 - 20.9), 0);
+  EXPECT_EQ(floorFromPressure(ref, kP0 - 21.1), 1);
+}
+
+TEST(ColdStart, InitialFloorFromPressureForEveryFloor)
+{
+  for (int f = 0; f < 3; ++f) {
+    auto p = baseParams();
+    p.initial_floor = -1;
+    p.floor_ref_pressure_pa = {kP0, kP0 - 42.0, kP0 - 84.0};
+    FloorBelief fb(p);
+    EXPECT_FALSE(fb.floorKnown());
+    EXPECT_EQ(fb.output().floor, -1);
+    Harness h;
+    h.height = [f](double) {return 3.5 * f;};
+    h.pos = [](double) {return std::array<double, 2>{0.0, 0.0};};
+    h.run(fb, 0.5);   // reference window (1 s) not complete yet
+    EXPECT_FALSE(fb.floorKnown());
+    EXPECT_EQ(fb.output().floor, -1);
+    Harness h2 = h;
+    h2.run(fb, 5.0);
+    EXPECT_TRUE(fb.floorKnown());
+    EXPECT_EQ(fb.output().floor, f);
+    EXPECT_NEAR(fb.output().probabilities[f], 1.0, 1e-9);
+    EXPECT_GT(fb.coldStartMarginPa(), 38.0);
+  }
+}
+
+TEST(ColdStart, ToleratesBarometerOffsetBelowHalfFloorSpacing)
+{
+  // the mapping-time reference is off by +15 Pa (weather): floor 1 still resolves; an offset above 21 Pa would not
+  auto p = baseParams();
+  p.initial_floor = -1;
+  p.floor_ref_pressure_pa = {kP0 + 15.0, kP0 - 42.0 + 15.0, kP0 - 84.0 + 15.0};
+  FloorBelief fb(p);
+  Harness h;
+  h.height = [](double) {return 3.5;};
+  h.pos = [](double) {return std::array<double, 2>{0.0, 0.0};};
+  h.run(fb, 5.0);
+  EXPECT_EQ(fb.output().floor, 1);
+}
+
+TEST(ColdStart, ThenTracksFloorChangesLikeAGivenInitialFloor)
+{
+  auto p = baseParams();
+  p.initial_floor = -1;
+  p.floor_ref_pressure_pa = {kP0, kP0 - 42.0, kP0 - 84.0};
+  FloorBelief fb(p);
+  Harness h;
+  h.height = [](double t) {return ramp(t, 20.0, 4.0, 3.5, 7.0);};   // elevator 1 -> 2
+  h.pos = [](double) {return std::array<double, 2>{-13.5, 2.6};};
+  h.run(fb, 40.0);
+  EXPECT_EQ(fb.output().floor, 2);
+}
+
+TEST(ColdStart, RequiresReferencePressures)
+{
+  auto p = baseParams();
+  p.initial_floor = -1;
+  EXPECT_THROW(FloorBelief fb(p), std::runtime_error);
+}
+
 int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);

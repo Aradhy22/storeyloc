@@ -7,17 +7,32 @@ or  use_map_topic:=true  (map via /map PointCloud2 transient_local, frame "map";
 
 Ground truth (/rig/odom) is never played: --topics is an explicit allow-list.
 Outputs in out_dir: poses.tum, alignment.csv, cpu.csv, localizer.log
+
+vio:=true (Phase 4 T6b): also plays the camera topics, starts storeyloc_vio (+ the /tf_static of the bag, which
+`--start-offset` would skip) and makes the localizer take the VIO motion (odom->base_link TF) as registration seed:
+enable_map_odom_tf + use_odom_tf_prediction (seed = last accepted map pose * odom_acc^-1 * odom_now). Use imu:=false
+with it so that IMU preintegration is not the fallback. record_extra:=true writes degeneracy.csv and vio_odom.tum.
 """
 import math, os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_share_directory, get_package_prefix
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, OpaqueFunction, ExecuteProcess, RegisterEventHandler,
-                            TimerAction, Shutdown)
+                            TimerAction, Shutdown, IncludeLaunchDescription)
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 ALLOW = ['/clock', '/lidar/points', '/imu']   # explicit allow-list; /rig/odom deliberately absent
+ALLOW_VIO = ['/rgbd/image', '/rgbd/depth_image', '/rgbd/camera_info']
+
+
+def _script(name):
+    """scripts/<name> next to this launch file's package (source tree) or in the installed lib dir."""
+    here = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'scripts', name)
+    if os.path.exists(here):
+        return os.path.realpath(here)
+    return os.path.join(get_package_prefix('storeyloc_localization'), 'lib', 'storeyloc_localization', name)
 
 
 def _b(v):
@@ -44,6 +59,10 @@ def setup(context):
         'initial_pose_qz': math.sin(yaw / 2), 'initial_pose_qw': math.cos(yaw / 2),
         'use_odom': False,
     }
+    use_vio = _b(lc('vio'))
+    if use_vio:
+        params['enable_map_odom_tf'] = True
+        params['use_odom_tf_prediction'] = True
     if lc('score_threshold'):
         params['score_threshold'] = float(lc('score_threshold'))
     if lc('voxel_leaf_size'):
@@ -64,7 +83,7 @@ def setup(context):
     rec = Node(package='storeyloc_localization', executable='record_tum.py', arguments=['--out', out],
                parameters=[sim], output='screen')
     play_cmd = ['ros2', 'bag', 'play', os.path.abspath(lc('bag')), '--start-offset', lc('start_offset'),
-                '--rate', lc('rate'), '--topics'] + ALLOW
+                '--rate', lc('rate'), '--topics'] + ALLOW + (ALLOW_VIO if use_vio else [])
     play = ExecuteProcess(cmd=play_cmd, output='screen', name='bag_play')
     delay = float(lc('play_delay'))
     # only start playback once the lifecycle node is configured+active (map loaded)
@@ -74,7 +93,19 @@ def setup(context):
     finish = RegisterEventHandler(OnProcessExit(
         target_action=play,
         on_exit=[TimerAction(period=float(lc('tail_sec')), actions=[Shutdown(reason='bag finished')])]))
-    return [tf_args('lidar_link', '0.3'), tf_args('imu_link', '0.1'), rec, loc, startup, start_play, finish]
+    actions = [tf_args('lidar_link', '0.3'), tf_args('imu_link', '0.1'), rec, loc, startup, start_play, finish]
+    if use_vio:
+        actions.append(ExecuteProcess(
+            cmd=['python3', _script('tf_static_from_bag.py'), os.path.abspath(lc('bag')),
+                 '--ros-args', '-p', 'use_sim_time:=true'], output='screen', name='tf_static_from_bag'))
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(get_package_share_directory('storeyloc_vio'), 'launch', 'vio.launch.py')),
+            launch_arguments={'use_sim_time': 'true', 'profile': lc('vio_profile')}.items()))
+    if _b(lc('record_extra')):
+        actions.append(ExecuteProcess(
+            cmd=['python3', _script('record_extra.py'), '--out', out, '--ros-args', '-p', 'use_sim_time:=true'],
+            output='screen', name='record_extra'))
+    return actions
 
 
 def generate_launch_description():
@@ -92,5 +123,8 @@ def generate_launch_description():
         d('score_threshold', ''), d('voxel_leaf_size', ''), d('ndt_resolution', ''),
         d('play_delay', '2.0', 's to wait after activation before playback (use ~5 with use_map_topic)'),
         d('tail_sec', '3.0', 's to keep running after playback ends'),
+        d('vio', 'false', 'true: run storeyloc_vio and use its odom->base_link TF as the registration seed'),
+        d('vio_profile', 'sim_rig', 'storeyloc_vio profile'),
+        d('record_extra', 'false', 'true: also record degeneracy.csv and vio_odom.tum (record_extra.py)'),
         OpaqueFunction(function=setup),
     ])

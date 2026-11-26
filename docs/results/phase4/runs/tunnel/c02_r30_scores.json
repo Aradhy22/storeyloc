@@ -1,0 +1,84 @@
+{
+ "L1 NDT+IMU": {
+  "n_pub": 2541,
+  "n_total": 2541,
+  "ate_all": 23.66510487824945,
+  "ate_stretch": 11.404227852915568,
+  "max_err": 58.82664553520036,
+  "lost_fraction": 0.6902794175521448,
+  "strict_lost_fraction": 0.6902794175521448,
+  "longest_gap_s": 0.10000000000002274,
+  "coverage": 1.0,
+  "final_err": 58.819999603919904,
+  "final_err_x": 58.819999,
+  "seed_sources": {
+   "imu_preintegration": 0.993,
+   "previous_delta": 0.007
+  }
+ },
+ "L2 GICP+IMU": {
+  "n_pub": 2280,
+  "n_total": 2541,
+  "ate_all": 16.976087774855245,
+  "ate_stretch": 17.077688281007166,
+  "max_err": 59.29042204453998,
+  "lost_fraction": 0.7894529712711531,
+  "strict_lost_fraction": 0.7894529712711531,
+  "longest_gap_s": 0.19999999999998863,
+  "coverage": 0.89728453364817,
+  "final_err": 8.543522396464414,
+  "final_err_x": -8.543519000000003,
+  "seed_sources": {
+   "imu_preintegration": 0.878,
+   "previous_delta": 0.122
+  },
+  "flag_fraction_all": 0.6134693877551021,
+  "flag_fraction_stretch": 1.0,
+  "flag_fraction_outside": 0.3814500326583932,
+  "remap_applied_fraction": 0.0,
+  "trans_eig_min_median_stretch": 0.5896611,
+  "trans_eig_min_median_outside": 2.978275
+ },
+ "F2 GICP+VIO seed+remap": {
+  "n_pub": 2486,
+  "n_total": 2541,
+  "ate_all": 0.020968476425764968,
+  "ate_stretch": 0.03292395591096847,
+  "max_err": 0.06614460874478013,
+  "lost_fraction": 0.0,
+  "strict_lost_fraction": 0.021645021645021644,
+  "longest_gap_s": 0.29999999999999716,
+  "coverage": 0.9783549783549783,
+  "final_err": 0.009678546378456502,
+  "final_err_x": 0.009569999999996526,
+  "seed_sources": {
+   "odom_tf_prediction": 0.987,
+   "previous_delta": 0.013
+  },
+  "flag_fraction_all": 0.4549477071600965,
+  "flag_fraction_stretch": 1.0,
+  "flag_fraction_outside": 0.14672544080604533,
+  "remap_applied_fraction": 0.4549477071600965,
+  "remap_removed_m_mean": 0.017096449095379312,
+  "remap_removed_m_max": 0.1307896,
+  "remap_removed_m_sum": 19.336083926874,
+  "trans_eig_min_median_stretch": 0.5895824000000001,
+  "trans_eig_min_median_outside": 7.6130405
+ },
+ "VIO alone": {
+  "n_pub": 3697,
+  "n_total": 2541,
+  "ate_all": 0.6633132222720728,
+  "ate_stretch": 0.602545072306833,
+  "max_err": 1.5189346480236638,
+  "lost_fraction": 0.40181031090122,
+  "strict_lost_fraction": null,
+  "longest_gap_s": null,
+  "coverage": 1.4549390003935458,
+  "final_err": 1.503715383594357,
+  "final_err_x": -0.01902234257569546,
+  "ate_over_runs": [
+   0.6633132222720728
+  ]
+ }
+}

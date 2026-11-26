@@ -1,0 +1,10 @@
+# long_tunnel t00 map run (one pass A->B). Corridor 300 m: interior x in [-150,150], |y| < 1.4; rooms x in [-156.2,-150.2] and
+# [150.2,156.2], |y| < 3; door (1.4 m) at y=0 in x=+-150.1. Featureless x in [-145,145].
+start: {floor: 0, xy: [-153.0, 0.0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 5}
+  - cruise: {path: [[-153, 1.4], [-151.5, 1.4], [-151.5, -1.4], [-154.4, -1.4], [-154.4, 1.4], [-153, 1.4], [-153, 0]], speed: 0.5, fillet: 0.8}
+  - cruise: {path: [[-150, 0], [0, 0], [153, 0]], speed: 1.2, fillet: 3}
+  - hold: {seconds: 1}
+  - cruise: {path: [[153, 1.4], [154.4, 1.4], [154.4, -1.4], [151.5, -1.4], [151.5, 1.4], [153, 1.4], [153, 0]], speed: 0.5, fillet: 0.8}
+  - hold: {seconds: 2}

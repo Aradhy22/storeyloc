@@ -17,7 +17,12 @@ struct FloorBeliefParams
 {
   // --- building / start ---
   std::vector<double> floor_heights{0.0, 3.5, 7.0};  ///< metres relative to floor 0
-  int initial_floor{0};                              ///< given at start, like the initial pose
+  int initial_floor{0};                              ///< given at start, like the initial pose; -1 = cold start: take it from
+                                                     ///< the absolute pressure (needs floor_ref_pressure_pa)
+  /// Absolute reference air pressure per floor [Pa] measured at mapping time (same order as floor_heights). Only used when
+  /// initial_floor < 0: the floor whose reference is nearest to the mean pressure of the first ref_init_s seconds is the
+  /// initial floor. Assumes the ambient pressure now equals the one at mapping time (no weather drift).
+  std::vector<double> floor_ref_pressure_pa;
 
   // --- barometer ---
   double pa_per_m{12.0};         ///< rho*g
@@ -128,6 +133,10 @@ struct FloorBeliefOutput
   double baro_bias{0.0};      ///< current estimate of barometer bias [m]
 };
 
+/// Floor whose reference pressure is nearest to `pressure_pa`; `margin_pa` (optional) = distance to the second nearest
+/// minus distance to the nearest (how decisive the choice is). Returns -1 for an empty list.
+int floorFromPressure(const std::vector<double> & ref_pa, double pressure_pa, double * margin_pa = nullptr);
+
 /// Discrete Bayes (HMM) floor estimator fed by pressure, IMU and an (x,y) position.
 /// ROS-free: all times are seconds on any monotonic clock supplied by the caller.
 class FloorBelief
@@ -145,6 +154,10 @@ public:
   void onPosition(double t, double x, double y, int frame_floor = -1, double z = std::nan(""));
 
   const FloorBeliefOutput & output() const {return out_;}
+  /// False until the initial floor is known (cold start: until the pressure reference window has been averaged).
+  bool floorKnown() const {return floor_known_;}
+  /// Cold start only: pressure margin [Pa] of the floor decision (see floorFromPressure).
+  double coldStartMarginPa() const {return cold_margin_pa_;}
   /// Floor-change events since the last call.
   std::vector<FloorEvent> takeEvents();
   int floors() const {return static_cast<int>(p_.floor_heights.size());}
@@ -163,6 +176,8 @@ private:
 
   FloorBeliefParams p_;
   BaroReference ref_;
+  bool floor_known_{true};
+  double cold_margin_pa_{0.0};
   // KF
   Eigen::Vector3d x_;
   Eigen::Matrix3d P_;

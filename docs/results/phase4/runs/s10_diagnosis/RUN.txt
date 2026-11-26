@@ -1,0 +1,10 @@
+Reproduction commands for P4-T7c-diag (all offline; no ROS node, no replay; ground truth is used only as the reference pose).
+Environment: source /opt/ros/jazzy/setup.bash; source install/setup.bash; export COLCON_WS_INSTALL=$PWD/install
+Scorer (links the INSTALLED libfloor_coordinator_lib.a = the pose_search of the held-out run, and the StrataMap loader with the coordinator's options):
+  cmake -S data/results/phase4/s10_diagnosis/tool -B <build> && cmake --build <build>        -> <build>/diag_score
+1. extract_scans.py <recording dir> <prefix> --stride 4 [--dense lo,hi]     scans (/lidar/points) + GT base pose in the true floor's frame
+2. make_gt_queries.py <prefix>.poses.csv <queries> [--grid lo,hi]            one query per scan (flags 1 refine, 2 whole-floor grid candidates, 4 dump points)
+3. diag_score --map data/maps/p3_s06b --scans <prefix>.scans.bin --queries <queries> --out <csv> [--extra FLOOR points.bin] [--dump-dir D] [--dump-map FLOOR f.bin]
+4. analyses: ceiling_tradeoff.py, camera_vs_gt.py, acceptance_stats.py, relax_replay.py, oracle_compare.py, make_extra_points.py / make_extra_points2.py (oracle map completion), plot_all.py, plot_extra.py
+   (camera_vs_gt.py, acceptance_stats.py, relax_replay.py READ data/results/phase4/heldout/kidnap/ events.log files; nothing is written there)
+Large intermediates (scan binaries) are in the session scratchpad, not here.

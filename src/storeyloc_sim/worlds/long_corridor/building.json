@@ -1,0 +1,320 @@
+{
+  "name": "long_corridor",
+  "seed": 7,
+  "identical_floors": true,
+  "world_name": "long_corridor",
+  "footprint": {
+    "x": [
+      -56.300000000000004,
+      56.300000000000004
+    ],
+    "y": [
+      -3.2,
+      3.2
+    ]
+  },
+  "slab_thickness": 0.2,
+  "floor_height": 3.5,
+  "floors": [
+    {
+      "index": 0,
+      "z_floor": 0.0,
+      "z_ceiling": 3.3,
+      "z_sensor": 1.0
+    }
+  ],
+  "stairs": [],
+  "elevator": {
+    "shaft_center_xy": [
+      0.0,
+      0.0
+    ],
+    "cabin_z_per_floor": [
+      0.0
+    ],
+    "note": "none in this world"
+  },
+  "featureless_corridor": {
+    "floor": 0,
+    "polygon_xy": [
+      [
+        -45.0,
+        -1.4
+      ],
+      [
+        45.0,
+        -1.4
+      ],
+      [
+        45.0,
+        1.4
+      ],
+      [
+        -45.0,
+        1.4
+      ]
+    ],
+    "z_min": 0.0,
+    "z_max": 3.3,
+    "note": "flat textured walls/floor/ceiling, no openings or objects; lidar-degenerate along x"
+  },
+  "corridor": {
+    "x": [
+      -50.0,
+      50.0
+    ],
+    "y": [
+      -1.4,
+      1.4
+    ],
+    "height": 3.3
+  },
+  "rooms": {
+    "A": {
+      "x": [
+        -56.2,
+        -50.2
+      ],
+      "y": [
+        -3.0,
+        3.0
+      ]
+    },
+    "B": {
+      "x": [
+        50.2,
+        56.2
+      ],
+      "y": [
+        -3.0,
+        3.0
+      ]
+    }
+  },
+  "furniture": [
+    {
+      "x": -55.6,
+      "y": 2.2,
+      "size": [
+        1.0,
+        0.8,
+        1.2
+      ],
+      "yaw": 0.3
+    },
+    {
+      "x": -55.7,
+      "y": -2.1,
+      "size": [
+        0.6,
+        1.2,
+        0.5
+      ],
+      "yaw": 0.0
+    },
+    {
+      "x": -52.9,
+      "y": -2.3,
+      "size": [
+        1.4,
+        0.6,
+        1.8
+      ],
+      "yaw": 0.0
+    },
+    {
+      "x": -53.2,
+      "y": 2.3,
+      "size": [
+        0.8,
+        0.8,
+        0.9
+      ],
+      "yaw": 0.7
+    },
+    {
+      "x": -55.85,
+      "y": 0.2,
+      "size": [
+        0.4,
+        0.4,
+        2.1
+      ],
+      "yaw": 0.0
+    },
+    {
+      "x": 55.5,
+      "y": -2.2,
+      "size": [
+        1.2,
+        0.7,
+        1.0
+      ],
+      "yaw": -0.4
+    },
+    {
+      "x": 55.7,
+      "y": 2.0,
+      "size": [
+        0.7,
+        1.0,
+        1.6
+      ],
+      "yaw": 0.0
+    },
+    {
+      "x": 53.0,
+      "y": 2.3,
+      "size": [
+        1.6,
+        0.5,
+        1.2
+      ],
+      "yaw": 0.0
+    },
+    {
+      "x": 53.4,
+      "y": -2.3,
+      "size": [
+        0.9,
+        0.9,
+        0.6
+      ],
+      "yaw": 0.4
+    }
+  ],
+  "ramp": null,
+  "spawn_points": [
+    {
+      "floor": 0,
+      "name": "room_a",
+      "x": -53.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "z_floor": 0.0,
+      "z_sensor": 1.0
+    }
+  ],
+  "rig": {
+    "model": "rig",
+    "joints": [
+      "gantry_x",
+      "gantry_y",
+      "gantry_z",
+      "gantry_yaw"
+    ],
+    "cmd_topics": [
+      "/rig/cmd/x",
+      "/rig/cmd/y",
+      "/rig/cmd/z",
+      "/rig/cmd/yaw"
+    ],
+    "odom_topic": "/rig/odom",
+    "sensor_height": 1.0,
+    "model_offset": [
+      -53.0,
+      0.0,
+      1.0
+    ]
+  },
+  "wall_tile_count": 92,
+  "corridor_wall_texture_idx": {
+    "north": [
+      4,
+      13,
+      7,
+      18,
+      2,
+      8,
+      12,
+      3,
+      0,
+      17,
+      18,
+      11,
+      12,
+      13,
+      14,
+      1,
+      8,
+      7,
+      9,
+      5,
+      4,
+      18,
+      2,
+      14,
+      15,
+      10,
+      12,
+      13,
+      2,
+      3,
+      18,
+      4,
+      15,
+      7
+    ],
+    "south": [
+      5,
+      17,
+      10,
+      12,
+      0,
+      4,
+      11,
+      9,
+      19,
+      6,
+      4,
+      7,
+      8,
+      18,
+      5,
+      15,
+      3,
+      2,
+      7,
+      12,
+      19,
+      14,
+      0,
+      4,
+      7,
+      3,
+      10,
+      11,
+      12,
+      9,
+      1,
+      13,
+      7,
+      6
+    ]
+  },
+  "spec": {
+    "name": "long_corridor",
+    "seed": 7,
+    "corridor_length": 100.0,
+    "corridor_width": 2.8,
+    "height": 3.3,
+    "wall_thickness": 0.2,
+    "room_size": 6.0,
+    "door_width": 1.4,
+    "flat_length": 90.0,
+    "n_tex_per_type": 5,
+    "n_tex_floor": 6,
+    "n_tex_ceiling": 6,
+    "rig_offset": [
+      -53.0,
+      0.0,
+      1.0
+    ],
+    "imu": {
+      "gyro_noise": 0.003,
+      "gyro_bias_stddev": 0.003,
+      "accel_noise": 0.03,
+      "accel_bias_stddev": 0.05
+    }
+  }
+}

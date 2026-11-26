@@ -23,3 +23,12 @@ movement ends; `in_transition` is true for the whole stairs motion and during ca
 The coordinates in `scenarios/*.yaml` (40x25 m building around the origin, elevator at
 (15, 0), stairs near x = -15) are guesses. They MUST be checked against the generated
 `building.json` (elevator centre, stairs zones, walls) before use.
+
+## `cruise` segment (added for the long_corridor world)
+`cruise: {path: [[x,y],...], speed: V, ramp: 2.0, fillet: 0.8}` is a rest-to-rest move along a
+polyline (corners rounded with `fillet`) that holds a constant speed V between smooth
+velocity ramps of `ramp` seconds (duration = ramp + length / V). Unlike `walk` (pure min-jerk,
+mean speed = peak / 1.875) the cruise phase really runs at V, so long straight runs take L/V.
+
+`building.json` may carry `rig.model_offset: [x, y, z]` (rig model placed at that world pose);
+the driver subtracts it from its absolute x/y/z joint commands. Default: no offset.

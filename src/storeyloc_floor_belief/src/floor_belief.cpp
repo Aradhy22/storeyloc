@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <stdexcept>
 
 namespace storeyloc
 {
@@ -12,9 +13,30 @@ namespace
 constexpr double kPi = 3.14159265358979323846;
 }
 
-FloorBelief::FloorBelief(const FloorBeliefParams & p)
-: p_(p), ref_(p.pa_per_m, p.ref_init_s, p.ref_start_s), committed_(p.initial_floor)
+int floorFromPressure(const std::vector<double> & ref_pa, double pressure_pa, double * margin_pa)
 {
+  if (ref_pa.empty()) {return -1;}
+  int best = 0;
+  double d1 = 1e300, d2 = 1e300;
+  for (size_t i = 0; i < ref_pa.size(); ++i) {
+    const double d = std::abs(ref_pa[i] - pressure_pa);
+    if (d < d1) {d2 = d1; d1 = d; best = static_cast<int>(i);}
+    else if (d < d2) {d2 = d;}
+  }
+  if (margin_pa) {*margin_pa = ref_pa.size() > 1 ? d2 - d1 : 1e300;}
+  return best;
+}
+
+FloorBelief::FloorBelief(const FloorBeliefParams & p)
+: p_(p), ref_(p.pa_per_m, p.ref_init_s, p.ref_start_s), committed_(std::max(0, p.initial_floor))
+{
+  if (p_.initial_floor < 0) {
+    if (p_.floor_ref_pressure_pa.size() != p_.floor_heights.size()) {
+      throw std::runtime_error("initial_floor < 0 (cold start) needs floor_ref_pressure_pa for every floor");
+    }
+    floor_known_ = false;
+    p_.initial_floor = 0;   // provisional; replaced once the pressure window has been averaged
+  }
   const int n = static_cast<int>(p_.floor_heights.size());
   belief_ = Eigen::VectorXd::Zero(n);
   belief_(p_.initial_floor) = 1.0;
@@ -463,6 +485,16 @@ const FloorBeliefOutput & FloorBelief::onPressure(double t, double pressure_pa)
     fillOutput(t);
     return out_;
   }
+  if (!floor_known_) {
+    // cold start: the initial floor is the one whose mapping-time reference pressure is nearest to the measured mean
+    const int f = floorFromPressure(p_.floor_ref_pressure_pa, ref_.pRef(), &cold_margin_pa_);
+    p_.initial_floor = f;
+    committed_ = f;
+    belief_.setZero();
+    belief_(f) = 1.0;
+    x_ << p_.floor_heights[f], 0.0, 0.0;
+    floor_known_ = true;
+  }
   double dt_p = 0.0;
   if (!kf_init_) {
     kf_init_ = true;
@@ -490,7 +522,7 @@ void FloorBelief::fillOutput(double t)
   const int n = static_cast<int>(belief_.size());
   out_.t = t;
   out_.ready = ref_.ready();
-  out_.floor = committed_;
+  out_.floor = floor_known_ ? committed_ : -1;
   out_.probabilities.assign(belief_.data(), belief_.data() + n);
   double H = 0.0, mx = 0.0;
   for (int i = 0; i < n; ++i) {

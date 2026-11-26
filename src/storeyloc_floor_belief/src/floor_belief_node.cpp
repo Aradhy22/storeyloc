@@ -13,6 +13,8 @@
 #include <memory>
 #include <sstream>
 
+#include <yaml-cpp/yaml.h>
+
 #include "storeyloc_floor_belief/floor_belief.hpp"
 #include "storeyloc_floor_belief/threshold_floor.hpp"
 #include "storeyloc_interfaces/msg/floor_belief.hpp"
@@ -31,12 +33,25 @@ public:
     const double pa_per_m = declare_parameter<double>("pa_per_m", 12.0);
     const double ref_init = declare_parameter<double>("ref_init_s", 1.0);
     const double ref_start = declare_parameter<double>("ref_start_s", 0.0);
-    if (init_floor < 0 || init_floor >= static_cast<int>(heights.size())) {
-      throw std::runtime_error("initial_floor out of range of floor_heights");
+    // Cold start: initial_floor < 0 and the per-floor mapping-time reference pressure ("floors_file", written by
+    // make_floor_pressure.py, or the floor_ref_pressure_pa parameter) -> the floor comes from the absolute pressure.
+    std::vector<double> ref_pa = declare_parameter<std::vector<double>>("floor_ref_pressure_pa", std::vector<double>{});
+    const auto floors_file = declare_parameter<std::string>("floors_file", "");
+    if (ref_pa.empty() && !floors_file.empty()) {
+      const YAML::Node y = YAML::LoadFile(floors_file);
+      ref_pa.assign(heights.size(), 0.0);
+      for (const auto & n : y["floors"]) {
+        const size_t k = n["floor"].as<size_t>();
+        if (k < ref_pa.size()) {ref_pa[k] = n["pressure_pa"].as<double>();}
+      }
+    }
+    if (init_floor >= static_cast<int>(heights.size()) || (init_floor < 0 && ref_pa.size() != heights.size())) {
+      throw std::runtime_error("initial_floor out of range of floor_heights (or < 0 without floor reference pressures)");
     }
 
     if (mode_ == "threshold") {
       storeyloc::ThresholdParams tp;
+      if (init_floor < 0) {throw std::runtime_error("cold start (initial_floor < 0) needs mode bayes");}
       tp.floor_heights = heights;
       tp.initial_floor = init_floor;
       tp.pa_per_m = pa_per_m;
@@ -49,6 +64,7 @@ public:
       storeyloc::FloorBeliefParams p;
       p.floor_heights = heights;
       p.initial_floor = init_floor;
+      p.floor_ref_pressure_pa = ref_pa;
       p.pa_per_m = pa_per_m;
       p.ref_init_s = ref_init;
       p.ref_start_s = ref_start;
@@ -138,9 +154,11 @@ public:
     }
 
     last_floor_ = init_floor;
-    std_msgs::msg::Int32 id;
-    id.data = init_floor;
-    id_pub_->publish(id);
+    if (init_floor >= 0) {
+      std_msgs::msg::Int32 id;
+      id.data = init_floor;
+      id_pub_->publish(id);
+    }
     RCLCPP_INFO(get_logger(), "floor_belief mode=%s, %zu floors, initial_floor=%d",
       mode_.c_str(), heights.size(), init_floor);
   }
@@ -204,6 +222,11 @@ private:
       o = &thr_->onPressure(t, m.fluid_pressure);
       ev = thr_->takeEvents();
     }
+    if (fb_ && !cold_logged_ && fb_->floorKnown() && last_floor_ < 0) {
+      cold_logged_ = true;
+      RCLCPP_INFO(get_logger(), "cold start: initial floor %d from absolute pressure (margin %.1f Pa) at t=%.3f", o->floor,
+        fb_->coldStartMarginPa(), t);
+    }
     storeyloc_interfaces::msg::FloorBelief msg;
     msg.header = m.header;
     msg.floor = o->floor;
@@ -241,6 +264,7 @@ private:
   std::unique_ptr<storeyloc::ThresholdFloor> thr_;
   int last_floor_{0};
   bool use_hint_{false};
+  bool cold_logged_{false};
   long n_imu_{0}, n_baro_{0};
   double last_imu_t_{-1.0}, last_baro_t_{-1.0}, max_imu_gap_{0.0}, max_baro_gap_{0.0};
   rclcpp::Publisher<storeyloc_interfaces::msg::FloorBelief>::SharedPtr belief_pub_;

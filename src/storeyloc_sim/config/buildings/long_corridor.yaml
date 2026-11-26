@@ -1,0 +1,14 @@
+# Long-corridor world: generate with
+#   python3 scripts/generate_long_corridor.py config/buildings/long_corridor.yaml worlds/long_corridor
+name: long_corridor
+seed: 7
+corridor_length: 100.0
+corridor_width: 2.8
+height: 3.3
+flat_length: 90.0
+imu:   # consumer MEMS: white noise + constant per-run bias (gz-sensors gaussian noise)
+  gyro_noise: 0.003
+  gyro_bias_stddev: 0.003
+  accel_noise: 0.03
+  accel_bias_stddev: 0.05
+rig_offset: [-53.0, 0.0, 1.0]   # gantry starts at the scenario start pose (avoids a 53 m soft-start move)

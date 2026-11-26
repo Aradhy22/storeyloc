@@ -1,0 +1,107 @@
+FIRST-PLANNED RULE (as s11):
+done-check PRIMARY (full mode, fixed in advance): cold start success 10/15 (need >= 14/15), kidnap success 9/15 (need >= 14/15) -> FAIL
+  failed: cold_s12_02 (no good pose within 10 s)
+  failed: cold_s12_05 (no good pose within 10 s)
+  failed: cold_s12_07 (no good pose within 10 s)
+  failed: cold_s12_12 (no pose published)
+  failed: cold_s12_15 (no good pose within 10 s)
+  failed: kidnap_s12_05 (recovered too late)
+  failed: kidnap_s12_06 (never recovered)
+  failed: kidnap_s12_08 (never recovered)
+  failed: kidnap_s12_09 (recovered too late)
+  failed: kidnap_s12_12 (recovered too late)
+  failed: kidnap_s12_15 (recovered too late)
+done-check SECONDARY (unmapped-start set, full mode, fixed in advance): trials with a wrong pose after t0 (> 1 m or wrong floor): 0 of 6 scored (6 expected; need 0 of 6) -> PASS
+  time_to_fix_after_exit [s] (reported, no threshold): unm_s12_01 4.08, unm_s12_02 5.08, unm_s12_03 3.16, unm_s12_04 3.26, unm_s12_05 2.50, unm_s12_06 1.30
+  lidar_hyp baseline (no criterion): 0 of 6 trials with a wrong pose after t0; time_to_fix_after_exit [s]: unm_s12_01 5.18, unm_s12_02 5.48, unm_s12_03 6.86, unm_s12_04 4.96, unm_s12_05 4.60, unm_s12_06 5.00
+
+OWNER'S ACCEPTANCE RULE (decided 2026-11-26 before the freeze), full mode:
+  for cold starts and for kidnaps each: (1) >= 13/15 successes; (2) every non-success is 'slow but safe' (a correct pose = eval_kidnap's good pose, <= 0.3 m / 5 deg on the true floor,
+  before the trial's scored window ends, and 0 wrong poses (> 1 m) after that recovery); (3) for ALL trials of the kind: (3a) false accepts (b) = 0 and (3b) wrong-pose exposure after a detection <= 3.0 s;
+  SECONDARY unchanged: 0 trials with a wrong pose after t0 in the unmapped-start set (full mode)
+  cold: (1) successes 10/15 (need >= 13/15) -> FAIL
+  cold: (2) non-successes that are slow but safe: 4 of 5 -> FAIL
+      cold_s12_02: slow but safe: correct pose 19.60 s after t0 (no good pose within 10 s), 0 wrong pose(s) after that recovery
+      cold_s12_05: slow but safe: correct pose 17.70 s after t0 (no good pose within 10 s), 0 wrong pose(s) after that recovery
+      cold_s12_07: slow but safe: correct pose 15.60 s after t0 (no good pose within 10 s), 0 wrong pose(s) after that recovery
+      cold_s12_12: NOT slow-but-safe: no correct pose at all (no pose published)
+      cold_s12_15: slow but safe: correct pose 19.80 s after t0 (no good pose within 10 s), 0 wrong pose(s) after that recovery
+  cold: (3a) false accepts (b) over all 15 trials: 0 (need 0) -> PASS
+  cold: (3b) wrong-pose exposure after a detection (exposure_s: cold starts have no detection event, so all wrong-pose time counts), max over all 15 trials: 0.00 s (need <= 3.0 s) -> PASS
+  kidnap: (1) successes 9/15 (need >= 13/15) -> FAIL
+  kidnap: (2) non-successes that are slow but safe: 4 of 6 -> FAIL
+      kidnap_s12_05: slow but safe: correct pose 26.00 s after tk (recovered too late), 0 wrong pose(s) after that recovery
+      kidnap_s12_06: NOT slow-but-safe: no correct pose at all (never recovered)
+      kidnap_s12_08: NOT slow-but-safe: no correct pose at all (never recovered)
+      kidnap_s12_09: slow but safe: correct pose 21.70 s after tk (recovered too late), 0 wrong pose(s) after that recovery
+      kidnap_s12_12: slow but safe: correct pose 24.00 s after tk (recovered too late), 0 wrong pose(s) after that recovery
+      kidnap_s12_15: slow but safe: correct pose 21.70 s after tk (recovered too late), 0 wrong pose(s) after that recovery
+  kidnap: (3a) false accepts (b) over all 15 trials: 0 (need 0) -> PASS
+  kidnap: (3b) wrong-pose exposure after a detection (exposure_post_detection_s), max over all 15 trials: 17.90 s (need <= 3.0 s) -> FAIL
+      over 3.0 s: kidnap_s12_12 17.90 s
+      over 3.0 s: kidnap_s12_13 3.25 s
+  SECONDARY (unmapped-start set, full mode): trials with a wrong pose after t0: 0 of 6 scored (6 expected; need 0) -> PASS
+OWNER'S ACCEPTANCE RULE overall -> FAIL
+
+WHOLE-RUN WRONG POSES (reported, no criterion): every full-mode run, poses more than 1 m from GT over the WHOLE replay (including before tk); the injected pose of a kidnap is counted separately:
+  cold_s12_01: poses 159 (52.6-68.4 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_02: poses 8 (82.6-83.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_03: poses 159 (84.8-100.6 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_04: poses 172 (97.9-115.0 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_05: poses 14 (128.7-130.0 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_06: poses 174 (165.9-183.2 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_07: poses 49 (203.5-208.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_08: poses 185 (218.9-237.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_09: poses 148 (360.4-375.1 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_10: poses 123 (394.1-406.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_11: poses 176 (466.9-484.4 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_12: no poses
+  cold_s12_13: poses 111 (587.4-598.4 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_14: poses 185 (598.9-617.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  cold_s12_15: poses 7 (633.8-634.3 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  kidnap_s12_01 (tk 55.0): poses 771 (4.4-83.6 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=55.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_02 (tk 68.0): poses 774 (4.4-96.1 s), wrong 4 = injected 1 + other 3, exposure 0.45 s (other 0.45 s)
+    other wrong poses before tk=68.0 (stamp < tk): 0; at/after tk (stamp >= tk): 3
+    wrong episode 68.00-68.20 s: 3 poses, max err 6.2 m, exposure 0.45 s
+  kidnap_s12_03 (tk 80.0): poses 1022 (4.4-108.2 s), wrong 4 = injected 1 + other 3, exposure 1.00 s (other 0.75 s)
+    other wrong poses before tk=80.0 (stamp < tk): 0; at/after tk (stamp >= tk): 3
+    wrong episode 80.40-81.30 s: 3 poses, max err 3.9 m, exposure 0.75 s
+  kidnap_s12_04 (tk 93.0): poses 1153 (4.4-121.3 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=93.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_05 (tk 103.0): poses 1015 (4.4-131.7 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=103.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_06 (tk 174.0): poses 1656 (4.4-174.1 s), wrong 3 = injected 1 + other 2, exposure 0.20 s (other 0.20 s)
+    other wrong poses before tk=174.0 (stamp < tk): 0; at/after tk (stamp >= tk): 2
+    wrong episode 174.00-174.10 s: 2 poses, max err 11.5 m, exposure 0.20 s
+  kidnap_s12_07 (tk 200.0): poses 2165 (4.4-228.1 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=200.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_08 (tk 226.0): poses 2174 (4.4-226.0 s), wrong 1 = injected 1 + other 0, exposure 0.10 s (other 0.00 s)
+    other wrong poses before tk=226.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_09 (tk 241.0): poses 2390 (4.4-269.1 s), wrong 2 = injected 1 + other 1, exposure 0.25 s (other 0.25 s)
+    other wrong poses before tk=241.0 (stamp < tk): 0; at/after tk (stamp >= tk): 1
+    wrong episode 241.00-241.00 s: 1 poses, max err 11.2 m, exposure 0.25 s
+  kidnap_s12_10 (tk 372.0): poses 3896 (4.4-400.2 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=372.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_11 (tk 479.0): poses 4670 (4.4-507.7 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=479.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_12 (tk 567.0): poses 5427 (4.4-595.3 s), wrong 102 = injected 1 + other 101, exposure 18.05 s (other 18.05 s)
+    other wrong poses before tk=567.0 (stamp < tk): 0; at/after tk (stamp >= tk): 101
+    wrong episode 567.00-587.60 s: 99 poses, max err 19.7 m, exposure 17.55 s
+    wrong episode 588.70-589.10 s: 2 poses, max err 5.3 m, exposure 0.50 s
+  kidnap_s12_13 (tk 582.0): poses 5687 (4.4-610.1 s), wrong 20 = injected 1 + other 19, exposure 3.35 s (other 3.25 s)
+    other wrong poses before tk=582.0 (stamp < tk): 0; at/after tk (stamp >= tk): 19
+    wrong episode 582.10-585.40 s: 16 poses, max err 9.7 m, exposure 2.70 s
+    wrong episode 586.10-586.40 s: 3 poses, max err 7.7 m, exposure 0.55 s
+  kidnap_s12_14 (tk 597.0): poses 5843 (4.4-624.9 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=597.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  kidnap_s12_15 (tk 612.0): poses 5803 (4.4-640.7 s), wrong 1 = injected 1 + other 0, exposure 0.25 s (other 0.00 s)
+    other wrong poses before tk=612.0 (stamp < tk): 0; at/after tk (stamp >= tk): 0
+  main set, full mode: 6 of 30 runs with wrong poses other than the injected one: kidnap_s12_02, kidnap_s12_03, kidnap_s12_06, kidnap_s12_09, kidnap_s12_12, kidnap_s12_13
+  unm_s12_01: poses 196 (308.2-327.8 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unm_s12_02: poses 186 (309.2-327.8 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unm_s12_03: poses 195 (344.8-364.2 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unm_s12_04: poses 193 (344.9-364.1 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unm_s12_05: poses 206 (553.1-573.6 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unm_s12_06: poses 219 (551.9-573.7 s), wrong 0 = injected 0 + other 0, exposure 0.00 s (other 0.00 s)
+  unmapped-start set, full mode: 0 of 6 runs with wrong poses (a cold start: the replay begins at t0, nothing was injected)

@@ -1,0 +1,8 @@
+done-check PRIMARY (full mode, fixed in advance): cold start success 14/15 (need >= 14/15), kidnap success 13/15 (need >= 14/15) -> FAIL
+  failed: cold_s11_07 (no good pose within 10 s)
+  failed: kidnap_s11_01 (recovered too late)
+  failed: kidnap_s11_07 (recovered too late)
+done-check SECONDARY (unmapped-start set, full mode, fixed in advance): trials with a wrong pose after t0 (> 1 m or wrong floor): 1 of 6 scored (6 expected; need 0 of 6) -> FAIL
+  wrong pose: unm_s11_05 (8 wrong pose(s) after t0 (first 20.5 s after t0, max err 16.0 m))
+  time_to_fix_after_exit [s] (reported, no threshold): unm_s11_01 2.16, unm_s11_02 1.46, unm_s11_03 4.22, unm_s11_04 4.02, unm_s11_05 3.82, unm_s11_06 3.12
+  lidar_hyp baseline (no criterion): 0 of 6 trials with a wrong pose after t0; time_to_fix_after_exit [s]: unm_s11_01 2.46, unm_s11_02 2.16, unm_s11_03 8.32, unm_s11_04 14.85, unm_s11_05 3.02, unm_s11_06 3.02

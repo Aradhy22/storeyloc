@@ -1,0 +1,574 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ad7726b..c4c3867 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -431,6 +431,15 @@ if(BUILD_TESTING)
+     COMMAND test_registration_localizability_policy
+   )
+ 
++  add_executable(test_gicp_degeneracy_policy
++    test/test_gicp_degeneracy_policy.cpp)
++  target_include_directories(test_gicp_degeneracy_policy PRIVATE
++    include)
++  add_test(
++    NAME gicp_degeneracy_policy
++    COMMAND test_gicp_degeneracy_policy
++  )
++
+   add_executable(test_alignment_diagnostics_policy
+     test/test_alignment_diagnostics_policy.cpp)
+   target_include_directories(test_alignment_diagnostics_policy PRIVATE
+diff --git a/include/lidar_localization/alignment_diagnostics_policy.hpp b/include/lidar_localization/alignment_diagnostics_policy.hpp
+index 07347b1..f34953a 100644
+--- a/include/lidar_localization/alignment_diagnostics_policy.hpp
++++ b/include/lidar_localization/alignment_diagnostics_policy.hpp
+@@ -4,6 +4,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstddef>
++#include <cstdio>
+ #include <string>
+ #include <utility>
+ #include <vector>
+@@ -329,6 +330,42 @@ inline std::vector<DiagnosticKeyValue> buildAlignmentDiagnosticValues(
+   }
+   append("registration_fitness_score", std::to_string(input.registration_fitness_score));
+   append("inlier_ratio", std::to_string(input.inlier_ratio));
++  const auto & degeneracy = input.registration_localizability.gicp_degeneracy;
++  if (degeneracy.enabled) {
++    // Scientific notation: eigenvalues span many decades, std::to_string would print 0.000000.
++    const auto sci = [](double value) {
++        char buffer[40];
++        std::snprintf(buffer, sizeof(buffer), "%.6e", value);
++        return std::string(buffer);
++      };
++    append("gicp_degeneracy_valid", boolString(degeneracy.valid));
++    append("gicp_degeneracy_status", degeneracy.status);
++    append("gicp_degeneracy_inlier_count", std::to_string(degeneracy.inlier_count));
++    for (std::size_t i = 0; i < 3; ++i) {
++      append(
++        std::string("gicp_degeneracy_trans_eig_") + std::to_string(i),
++        sci(degeneracy.translation_eigenvalues[i]));
++    }
++    for (std::size_t i = 0; i < 3; ++i) {
++      append(
++        std::string("gicp_degeneracy_rot_eig_") + std::to_string(i),
++        sci(degeneracy.rotation_eigenvalues[i]));
++    }
++    append("gicp_degeneracy_trans_condition", sci(degeneracy.translation_condition_number));
++    append("gicp_degeneracy_weak_dir_map_x", sci(degeneracy.weakest_translation_direction_map.x()));
++    append("gicp_degeneracy_weak_dir_map_y", sci(degeneracy.weakest_translation_direction_map.y()));
++    append("gicp_degeneracy_weak_dir_map_z", sci(degeneracy.weakest_translation_direction_map.z()));
++    append(
++      "gicp_degeneracy_trans_degenerate_count",
++      std::to_string(degeneracy.translation_degenerate_count));
++    append(
++      "gicp_degeneracy_rot_degenerate_count",
++      std::to_string(degeneracy.rotation_degenerate_count));
++    append("gicp_degeneracy_degenerate", boolString(degeneracy.degenerate));
++    append("gicp_degeneracy_remap_applied", boolString(degeneracy.remap_applied));
++    append("gicp_degeneracy_remap_removed_translation_m", sci(degeneracy.remap_removed_translation_m));
++    append("gicp_degeneracy_remap_removed_rotation_deg", sci(degeneracy.remap_removed_rotation_deg));
++  }
+   return values;
+ }
+ 
+diff --git a/include/lidar_localization/gicp_degeneracy_policy.hpp b/include/lidar_localization/gicp_degeneracy_policy.hpp
+new file mode 100644
+index 0000000..9e808c6
+--- /dev/null
++++ b/include/lidar_localization/gicp_degeneracy_policy.hpp
+@@ -0,0 +1,227 @@
++#ifndef LIDAR_LOCALIZATION_GICP_DEGENERACY_POLICY_HPP_
++#define LIDAR_LOCALIZATION_GICP_DEGENERACY_POLICY_HPP_
++
++// Geometric degeneracy detection and solution remapping for GICP (small_gicp).
++//
++// Convention of the small_gicp information matrix H (RegistrationResult::H): the
++// optimizer updates T <- T * se3_exp(delta) with delta = [rotation(3); translation(3)], i.e. the
++// first three rows/columns are rotation, the last three translation, and both are
++// expressed in the SOURCE (scan / base) frame, not the map frame. H is the Gauss-Newton
++// Hessian of a COST (>= 0, positive semi-definite), so it must not be negated (unlike the
++// NDT score Hessian in registration_localizability_policy.hpp).
++//
++// Detection: the 6x6 H is split into rotation and translation parts. Each part is the Schur
++// complement (the information left on that part when the other one is free to adjust;
++// a direction that is only observable together with a compensating rotation is therefore
++// reported as weak), divided by the number of inlier correspondences so the thresholds do
++// not depend on the scan size. Eigenvalues are in the units of the GICP precision
++// (1/m^2 for translation).
++//
++// Solution remapping (Zhang, Kaess, Singh, "On Degeneracy of Optimization-based State
++// Estimation Problems", ICRA 2016): in the eigen-directions with eigenvalue below the
++// threshold the registration's correction (seed -> result) is dropped, i.e. those
++// components keep the seed value.
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstddef>
++#include <limits>
++#include <string>
++
++#include <Eigen/Dense>
++#include <Eigen/Eigenvalues>
++
++namespace lidar_localization
++{
++
++struct GicpDegeneracyParams
++{
++  // Normalised (per inlier) eigenvalue of the translation / rotation Schur block below
++  // which the direction counts as degenerate.
++  double translation_eigenvalue_threshold{2.0};
++  double rotation_eigenvalue_threshold{0.0};  // 0: rotation never flagged
++};
++
++struct GicpDegeneracyMetrics
++{
++  bool enabled{false};
++  bool valid{false};
++  std::string status{"disabled"};
++  std::size_t inlier_count{0};
++  // Ascending, normalised by inlier_count.
++  std::array<double, 3> translation_eigenvalues{{NAN, NAN, NAN}};
++  std::array<double, 3> rotation_eigenvalues{{NAN, NAN, NAN}};
++  // Columns are the eigenvectors, in the source (base) frame.
++  Eigen::Matrix3d translation_eigenvectors_local{Eigen::Matrix3d::Identity()};
++  Eigen::Matrix3d rotation_eigenvectors_local{Eigen::Matrix3d::Identity()};
++  // Weakest translation direction in the map frame (unit; sign arbitrary).
++  Eigen::Vector3d weakest_translation_direction_map{Eigen::Vector3d::Zero()};
++  double translation_condition_number{NAN};
++  std::size_t translation_degenerate_count{0};
++  std::size_t rotation_degenerate_count{0};
++  bool degenerate{false};
++  // Filled by remapSolution.
++  bool remap_applied{false};
++  double remap_removed_translation_m{0.0};
++  double remap_removed_rotation_deg{0.0};
++};
++
++inline GicpDegeneracyMetrics analyzeGicpHessian(
++  const Eigen::Matrix<double, 6, 6> & information,
++  std::size_t inlier_count,
++  const Eigen::Matrix3d & rotation_map_from_base,
++  const GicpDegeneracyParams & params,
++  bool enabled = true)
++{
++  GicpDegeneracyMetrics metrics;
++  metrics.enabled = enabled;
++  if (!enabled) {
++    return metrics;
++  }
++  metrics.inlier_count = inlier_count;
++  if (inlier_count == 0) {
++    metrics.status = "no_correspondences";
++    return metrics;
++  }
++  if (!information.allFinite()) {
++    metrics.status = "non_finite_hessian";
++    return metrics;
++  }
++  const Eigen::Matrix<double, 6, 6> h =
++    0.5 * (information + information.transpose()) / static_cast<double>(inlier_count);
++  const Eigen::Matrix3d h_rr = h.block<3, 3>(0, 0);
++  const Eigen::Matrix3d h_rt = h.block<3, 3>(0, 3);
++  const Eigen::Matrix3d h_tt = h.block<3, 3>(3, 3);
++
++  // Schur complements; if the eliminated block is numerically singular use the plain block
++  // (documented fallback: conditional information).
++  const auto schur = [](const Eigen::Matrix3d & keep, const Eigen::Matrix3d & elim,
++      const Eigen::Matrix3d & cross) {
++      Eigen::LDLT<Eigen::Matrix3d> ldlt(elim);
++      if (ldlt.info() != Eigen::Success || !ldlt.isPositive() ||
++        ldlt.vectorD().minCoeff() <= 1e-12 * std::max(1e-300, ldlt.vectorD().maxCoeff()))
++      {
++        return keep;
++      }
++      const Eigen::Matrix3d s = keep - cross * ldlt.solve(cross.transpose());
++      return Eigen::Matrix3d(0.5 * (s + s.transpose()));
++    };
++  const Eigen::Matrix3d info_t = schur(h_tt, h_rr, h_rt.transpose());
++  const Eigen::Matrix3d info_r = schur(h_rr, h_tt, h_rt);
++
++  Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver_t(info_t);
++  Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver_r(info_r);
++  if (
++    solver_t.info() != Eigen::Success || solver_r.info() != Eigen::Success ||
++    !solver_t.eigenvalues().allFinite() || !solver_r.eigenvalues().allFinite())
++  {
++    metrics.status = "eigendecomposition_failed";
++    return metrics;
++  }
++  for (int i = 0; i < 3; ++i) {
++    metrics.translation_eigenvalues[static_cast<std::size_t>(i)] = solver_t.eigenvalues()(i);
++    metrics.rotation_eigenvalues[static_cast<std::size_t>(i)] = solver_r.eigenvalues()(i);
++    if (solver_t.eigenvalues()(i) < params.translation_eigenvalue_threshold) {
++      ++metrics.translation_degenerate_count;
++    }
++    if (solver_r.eigenvalues()(i) < params.rotation_eigenvalue_threshold) {
++      ++metrics.rotation_degenerate_count;
++    }
++  }
++  metrics.translation_eigenvectors_local = solver_t.eigenvectors();
++  metrics.rotation_eigenvectors_local = solver_r.eigenvectors();
++  metrics.weakest_translation_direction_map =
++    rotation_map_from_base * solver_t.eigenvectors().col(0);
++  const double t_min = solver_t.eigenvalues()(0);
++  const double t_max = solver_t.eigenvalues()(2);
++  metrics.translation_condition_number = t_min > 0.0 ?
++    t_max / t_min : std::numeric_limits<double>::infinity();
++  metrics.degenerate =
++    metrics.translation_degenerate_count > 0 || metrics.rotation_degenerate_count > 0;
++  metrics.valid = true;
++  metrics.status = "ok";
++  return metrics;
++}
++
++// Returns the remapped result pose. seed and result map base -> map. The correction
++// seed^-1 * result (translation and rotation vector, in the seed's base frame, which is the
++// frame H is expressed in) loses its component along each degenerate eigenvector; the
++// remaining components are kept. With no degenerate direction the result is returned
++// bit-identically. The removed amounts are recorded in metrics.
++inline Eigen::Matrix4d remapSolution(
++  const Eigen::Matrix4d & seed, const Eigen::Matrix4d & result, GicpDegeneracyMetrics & metrics,
++  const GicpDegeneracyParams & params)
++{
++  metrics.remap_applied = false;
++  metrics.remap_removed_translation_m = 0.0;
++  metrics.remap_removed_rotation_deg = 0.0;
++  if (!metrics.valid || !metrics.degenerate || !seed.allFinite() || !result.allFinite()) {
++    return result;
++  }
++  const Eigen::Matrix4d relative = seed.inverse() * result;
++  Eigen::Vector3d translation = relative.block<3, 1>(0, 3);
++  const Eigen::AngleAxisd angle_axis(Eigen::Matrix3d(relative.block<3, 3>(0, 0)));
++  Eigen::Vector3d rotation_vector = angle_axis.angle() * angle_axis.axis();
++
++  Eigen::Vector3d translation_kept = translation;
++  for (int i = 0; i < 3; ++i) {
++    if (metrics.translation_eigenvalues[static_cast<std::size_t>(i)] <
++      params.translation_eigenvalue_threshold)
++    {
++      const Eigen::Vector3d v = metrics.translation_eigenvectors_local.col(i);
++      translation_kept -= v * v.dot(translation_kept);
++    }
++  }
++  Eigen::Vector3d rotation_kept = rotation_vector;
++  for (int i = 0; i < 3; ++i) {
++    if (metrics.rotation_eigenvalues[static_cast<std::size_t>(i)] <
++      params.rotation_eigenvalue_threshold)
++    {
++      const Eigen::Vector3d v = metrics.rotation_eigenvectors_local.col(i);
++      rotation_kept -= v * v.dot(rotation_kept);
++    }
++  }
++  metrics.remap_removed_translation_m = (translation - translation_kept).norm();
++  metrics.remap_removed_rotation_deg =
++    (rotation_vector - rotation_kept).norm() * 180.0 / M_PI;
++
++  Eigen::Matrix4d remapped_relative = Eigen::Matrix4d::Identity();
++  const double kept_angle = rotation_kept.norm();
++  if (kept_angle > 1e-15) {
++    remapped_relative.block<3, 3>(0, 0) =
++      Eigen::AngleAxisd(kept_angle, rotation_kept / kept_angle).toRotationMatrix();
++  }
++  remapped_relative.block<3, 1>(0, 3) = translation_kept;
++  metrics.remap_applied = true;
++  return seed * remapped_relative;
++}
++
++// Adds variance along the weakest translation direction (map frame) to a 6x6 pose
++// covariance (row-major, x y z roll pitch yaw): sigma^2 * d d^T on the position block.
++inline void inflateCovarianceAlongDegenerateDirections(
++  std::array<double, 36> & covariance, const GicpDegeneracyMetrics & metrics,
++  const GicpDegeneracyParams & params, double inflated_std_m,
++  const Eigen::Matrix3d & rotation_map_from_base)
++{
++  if (!metrics.valid) {
++    return;
++  }
++  const double variance = inflated_std_m * inflated_std_m;
++  for (int i = 0; i < 3; ++i) {
++    if (metrics.translation_eigenvalues[static_cast<std::size_t>(i)] <
++      params.translation_eigenvalue_threshold)
++    {
++      const Eigen::Vector3d d = rotation_map_from_base * metrics.translation_eigenvectors_local.col(i);
++      for (int r = 0; r < 3; ++r) {
++        for (int c = 0; c < 3; ++c) {
++          covariance[static_cast<std::size_t>(r * 6 + c)] += variance * d(r) * d(c);
++        }
++      }
++    }
++  }
++}
++
++}  // namespace lidar_localization
++
++#endif  // LIDAR_LOCALIZATION_GICP_DEGENERACY_POLICY_HPP_
+diff --git a/include/lidar_localization/lidar_localization_component.hpp b/include/lidar_localization/lidar_localization_component.hpp
+index 7f74adf..e9acd84 100644
+--- a/include/lidar_localization/lidar_localization_component.hpp
++++ b/include/lidar_localization/lidar_localization_component.hpp
+@@ -511,6 +511,14 @@ public:
+   // many seconds (<= 0: one delta per scan).
+   double previous_delta_max_extrapolation_sec_{1.0};
+   bool enable_registration_localizability_diagnostics_{false};
++  // SMALL_GICP Hessian degeneracy detection and solution remapping (gicp_degeneracy_policy.hpp).
++  bool enable_gicp_degeneracy_diagnostics_{false};
++  bool degeneracy_remap_enabled_{false};
++  lidar_localization::GicpDegeneracyParams gicp_degeneracy_params_;
++  double degeneracy_covariance_std_m_{5.0};
++  // Degeneracy of the attempt whose pose is being applied (for the covariance inflation).
++  lidar_localization::GicpDegeneracyMetrics pending_degeneracy_;
++  Eigen::Matrix3d pending_degeneracy_rotation_{Eigen::Matrix3d::Identity()};
+   lidar_localization::HorizontalLocalizability latest_horizontal_localizability_;
+   lidar_localization::MeasurementGateParamConfig measurement_gate_config_;
+   lidar_localization::RecoveryRetryFromLastPoseParams recovery_retry_from_last_pose_config_;
+diff --git a/include/lidar_localization/registration_localizability_policy.hpp b/include/lidar_localization/registration_localizability_policy.hpp
+index bdfdcd3..821010c 100644
+--- a/include/lidar_localization/registration_localizability_policy.hpp
++++ b/include/lidar_localization/registration_localizability_policy.hpp
+@@ -9,6 +9,8 @@
+ 
+ #include <Eigen/Eigenvalues>
+ 
++#include "lidar_localization/gicp_degeneracy_policy.hpp"
++
+ namespace lidar_localization
+ {
+ 
+@@ -25,6 +27,8 @@ struct RegistrationLocalizabilityMetrics
+   double weak_ratio{NAN};
+   double absolute_condition_number{NAN};
+   std::size_t nonpositive_eigenvalue_count{0};
++  // SMALL_GICP degeneracy detection / remapping (disabled unless the parameters enable it).
++  GicpDegeneracyMetrics gicp_degeneracy;
+ };
+ 
+ inline RegistrationLocalizabilityMetrics analyzeRegistrationHessian(
+diff --git a/src/component_alignment.cpp b/src/component_alignment.cpp
+index 8641dc4..4fd6eb3 100644
+--- a/src/component_alignment.cpp
++++ b/src/component_alignment.cpp
+@@ -679,6 +679,23 @@ lidar_localization::AlignmentAttempt PCLLocalization::runAlignmentAttempt(
+ 
+   if (attempt.has_converged) {
+     attempt.final_transformation = registration_->getFinalTransformation();
++#ifdef LIDAR_LOCALIZATION_HAVE_SMALL_GICP
++    if (
++      (enable_gicp_degeneracy_diagnostics_ || degeneracy_remap_enabled_) &&
++      registration_objects_.small_gicp)
++    {
++      const auto & result = registration_objects_.small_gicp->getRegistrationResult();
++      const Eigen::Matrix4d result_pose = attempt.final_transformation.cast<double>();
++      auto degeneracy = lidar_localization::analyzeGicpHessian(
++        result.H, result.num_inliers, result_pose.block<3, 3>(0, 0), gicp_degeneracy_params_);
++      if (degeneracy_remap_enabled_ && degeneracy.valid && degeneracy.degenerate) {
++        const Eigen::Matrix4d remapped = lidar_localization::remapSolution(
++          attempt_init_guess.cast<double>(), result_pose, degeneracy, gicp_degeneracy_params_);
++        attempt.final_transformation = remapped.cast<float>();
++      }
++      attempt.registration_localizability.gicp_degeneracy = degeneracy;
++    }
++#endif
+     const auto correction_metrics =
+       lidar_localization::computeAlignmentCorrectionMetrics(
+       attempt_init_guess,
+@@ -935,6 +952,10 @@ bool PCLLocalization::applyAcceptedAlignmentPipelineResult(
+     return false;
+   }
+ 
++  pending_degeneracy_ =
++    pipeline_result.selected_attempt.registration_localizability.gicp_degeneracy;
++  pending_degeneracy_rotation_ =
++    pipeline_result.selected_attempt.final_transformation.block<3, 3>(0, 0).cast<double>();
+   const auto registration_observation =
+     lidar_localization::makeRegistrationObservation(
+     pipeline_result.selected_attempt.final_transformation);
+diff --git a/src/component_parameters.cpp b/src/component_parameters.cpp
+index a42e8e5..ac7bcf4 100644
+--- a/src/component_parameters.cpp
++++ b/src/component_parameters.cpp
+@@ -37,6 +37,12 @@ void PCLLocalization::declareImuPreintegrationParameters()
+   declare_parameter("continuous_time_deskew_reference_time_sec", 0.0);
+   declare_parameter("continuous_time_pose_history_duration_sec", 2.0);
+   declare_parameter("enable_registration_localizability_diagnostics", false);
++  // SMALL_GICP degeneracy detection (Hessian eigen-analysis) and solution remapping.
++  declare_parameter("enable_gicp_degeneracy_diagnostics", false);
++  declare_parameter("degeneracy_remap_enabled", false);
++  declare_parameter("degeneracy_translation_eigenvalue_threshold", 2.0);
++  declare_parameter("degeneracy_rotation_eigenvalue_threshold", 0.0);
++  declare_parameter("degeneracy_covariance_std_m", 5.0);
+ }
+ 
+ void PCLLocalization::loadImuPreintegrationParameters()
+@@ -81,6 +87,15 @@ void PCLLocalization::loadImuPreintegrationParameters()
+   get_parameter(
+     "enable_registration_localizability_diagnostics",
+     enable_registration_localizability_diagnostics_);
++  get_parameter("enable_gicp_degeneracy_diagnostics", enable_gicp_degeneracy_diagnostics_);
++  get_parameter("degeneracy_remap_enabled", degeneracy_remap_enabled_);
++  get_parameter(
++    "degeneracy_translation_eigenvalue_threshold",
++    gicp_degeneracy_params_.translation_eigenvalue_threshold);
++  get_parameter(
++    "degeneracy_rotation_eigenvalue_threshold",
++    gicp_degeneracy_params_.rotation_eigenvalue_threshold);
++  get_parameter("degeneracy_covariance_std_m", degeneracy_covariance_std_m_);
+   if (
+     continuous_time_deskew_mode_ != "relative_motion" &&
+     continuous_time_deskew_mode_ != "imu_pose_history" &&
+diff --git a/src/component_pose_publisher.cpp b/src/component_pose_publisher.cpp
+index 7ae1f0f..49f8cc0 100644
+--- a/src/component_pose_publisher.cpp
++++ b/src/component_pose_publisher.cpp
+@@ -307,6 +307,11 @@ void PCLLocalization::fillPoseCovariance(double fitness_score)
+     lidar_localization::makeErrorFloorPoseCovariance(
+     error_floor_covariance_params_, fitness_score) :
+     lidar_localization::makeFitnessPoseCovariance(fitness_score);
++  if (degeneracy_remap_enabled_ && pending_degeneracy_.valid && pending_degeneracy_.degenerate) {
++    lidar_localization::inflateCovarianceAlongDegenerateDirections(
++      current_pose_with_cov_stamped_ptr_->pose.covariance, pending_degeneracy_,
++      gicp_degeneracy_params_, degeneracy_covariance_std_m_, pending_degeneracy_rotation_);
++  }
+ }
+ 
+ void PCLLocalization::timerPublishPose()
+diff --git a/test/test_gicp_degeneracy_policy.cpp b/test/test_gicp_degeneracy_policy.cpp
+new file mode 100644
+index 0000000..b7232fd
+--- /dev/null
++++ b/test/test_gicp_degeneracy_policy.cpp
+@@ -0,0 +1,131 @@
++#include <cassert>
++#include <cmath>
++
++#include <Eigen/Dense>
++
++#include "lidar_localization/alignment_diagnostics_policy.hpp"
++#include "lidar_localization/gicp_degeneracy_policy.hpp"
++
++namespace ll = lidar_localization;
++
++namespace
++{
++Eigen::Matrix4d pose(const Eigen::Vector3d & t, const Eigen::Vector3d & rotvec)
++{
++  Eigen::Matrix4d m = Eigen::Matrix4d::Identity();
++  const double angle = rotvec.norm();
++  if (angle > 0.0) {
++    m.block<3, 3>(0, 0) = Eigen::AngleAxisd(angle, rotvec / angle).toRotationMatrix();
++  }
++  m.block<3, 1>(0, 3) = t;
++  return m;
++}
++}  // namespace
++
++int main()
++{
++  ll::GicpDegeneracyParams params;
++  params.translation_eigenvalue_threshold = 1.0;
++  params.rotation_eigenvalue_threshold = 0.0;
++  const std::size_t n = 100;
++
++  // Well conditioned H (ordering: rotation 0..2, translation 3..5): nothing degenerate and
++  // remapping returns the registration result unchanged.
++  {
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Identity() * 1000.0;
++    const auto metrics = ll::analyzeGicpHessian(h, n, Eigen::Matrix3d::Identity(), params);
++    assert(metrics.valid && !metrics.degenerate);
++    assert(std::abs(metrics.translation_eigenvalues[0] - 10.0) < 1e-9);
++    const Eigen::Matrix4d seed = pose({1, 2, 0}, {0, 0, 0.1});
++    const Eigen::Matrix4d result = pose({1.3, 2.1, 0.05}, {0.01, -0.02, 0.12});
++    auto m = metrics;
++    const Eigen::Matrix4d out = ll::remapSolution(seed, result, m, params);
++    assert((out - result).norm() == 0.0);
++    assert(!m.remap_applied);
++  }
++  // One tiny translation eigenvalue along base-frame x (index 3): the correction along x
++  // is removed, y and z are kept, rotation is kept.
++  {
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Identity() * 1000.0;
++    h(3, 3) = 0.01;  // normalised 1e-4 < 1
++    const auto metrics = ll::analyzeGicpHessian(h, n, Eigen::Matrix3d::Identity(), params);
++    assert(metrics.valid && metrics.degenerate);
++    assert(metrics.translation_degenerate_count == 1);
++    assert(metrics.translation_eigenvalues[0] < 1e-3);
++    assert(std::abs(std::abs(metrics.weakest_translation_direction_map.x()) - 1.0) < 1e-9);
++    const Eigen::Matrix4d seed = pose({5, 0, 0}, {0, 0, 0});
++    const Eigen::Matrix4d result = pose({5.5, 0.2, -0.1}, {0.0, 0.0, 0.05});
++    auto m = metrics;
++    const Eigen::Matrix4d out = ll::remapSolution(seed, result, m, params);
++    assert(m.remap_applied);
++    assert(std::abs(out(0, 3) - 5.0) < 1e-12);   // x kept at seed
++    assert(std::abs(out(1, 3) - 0.2) < 1e-12);   // y correction kept
++    assert(std::abs(out(2, 3) + 0.1) < 1e-12);   // z correction kept
++    assert(std::abs(m.remap_removed_translation_m - 0.5) < 1e-12);
++    assert((out.block<3, 3>(0, 0) - result.block<3, 3>(0, 0)).norm() < 1e-12);
++  }
++  // Degenerate direction is expressed in the base frame: a base rotated 90 deg about z
++  // has base-x along map-y; the correction along map-y is removed.
++  {
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Identity() * 1000.0;
++    h(3, 3) = 0.01;
++    const Eigen::Matrix4d seed = pose({0, 0, 0}, {0, 0, M_PI / 2});
++    const Eigen::Matrix4d result = pose({0.3, 0.4, 0}, {0, 0, M_PI / 2});
++    const auto metrics = ll::analyzeGicpHessian(h, n, seed.block<3, 3>(0, 0), params);
++    assert(std::abs(std::abs(metrics.weakest_translation_direction_map.y()) - 1.0) < 1e-9);
++    auto m = metrics;
++    const Eigen::Matrix4d out = ll::remapSolution(seed, result, m, params);
++    assert(std::abs(out(0, 3) - 0.3) < 1e-12);
++    assert(std::abs(out(1, 3) - 0.0) < 1e-12);
++  }
++  // Coupled H: translation along x is only weak once the rotation is allowed to compensate
++  // (Schur complement), a plain block would call it strong.
++  {
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Zero();
++    h.diagonal() << 100.0, 100.0, 100.0, 100.0, 100.0, 100.0;
++    h(1, 3) = 99.99;  h(3, 1) = 99.99;  // pitch-x coupling, near rank deficiency
++    const auto metrics = ll::analyzeGicpHessian(h, 1, Eigen::Matrix3d::Identity(), params);
++    assert(metrics.valid);
++    assert(metrics.translation_eigenvalues[0] < 0.1);
++  }
++  // Covariance inflation along the weak direction only.
++  {
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Identity() * 1000.0;
++    h(3, 3) = 0.01;
++    const auto metrics = ll::analyzeGicpHessian(h, n, Eigen::Matrix3d::Identity(), params);
++    std::array<double, 36> cov{};
++    cov[0] = cov[7] = cov[14] = 0.01;
++    ll::inflateCovarianceAlongDegenerateDirections(
++      cov, metrics, params, 5.0, Eigen::Matrix3d::Identity());
++    assert(std::abs(cov[0] - 25.01) < 1e-9);
++    assert(std::abs(cov[7] - 0.01) < 1e-12);
++    assert(std::abs(cov[14] - 0.01) < 1e-12);
++  }
++  // Degenerate inputs.
++  {
++    assert(!ll::analyzeGicpHessian(Eigen::Matrix<double, 6, 6>::Identity(), n,
++      Eigen::Matrix3d::Identity(), params, false).enabled);
++    assert(ll::analyzeGicpHessian(Eigen::Matrix<double, 6, 6>::Identity(), 0,
++      Eigen::Matrix3d::Identity(), params).status == "no_correspondences");
++    Eigen::Matrix<double, 6, 6> bad = Eigen::Matrix<double, 6, 6>::Identity();
++    bad(0, 0) = NAN;
++    assert(ll::analyzeGicpHessian(bad, n, Eigen::Matrix3d::Identity(), params).status ==
++      "non_finite_hessian");
++  }
++  // Diagnostics: no extra keys while disabled (default), 19 extra keys when enabled.
++  {
++    ll::AlignmentDiagnosticValuesInput input;
++    const auto base = ll::buildAlignmentDiagnosticValues(input);
++    Eigen::Matrix<double, 6, 6> h = Eigen::Matrix<double, 6, 6>::Identity() * 1000.0;
++    h(3, 3) = 0.01;
++    input.registration_localizability.gicp_degeneracy =
++      ll::analyzeGicpHessian(h, n, Eigen::Matrix3d::Identity(), params);
++    const auto with = ll::buildAlignmentDiagnosticValues(input);
++    assert(with.size() == base.size() + 19);
++    assert(with[base.size()].first == "gicp_degeneracy_valid");
++    assert(with.back().first == "gicp_degeneracy_remap_removed_rotation_deg");
++    input.registration_localizability.gicp_degeneracy = ll::GicpDegeneracyMetrics{};
++    assert(ll::buildAlignmentDiagnosticValues(input).size() == base.size());
++  }
++  return 0;
++}

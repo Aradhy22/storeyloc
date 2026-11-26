@@ -1,0 +1,12 @@
+# long_corridor map run c00: room A start, 5 s still (IMU init), slow loop in room A, corridor to
+# room B at 0.8 m/s, slow loop in room B, back to room A at 0.8 m/s. Rooms are x in [-56.2,-50.2] and
+# [50.2,56.2], y in [-3,3]; corridor interior |y| < 1.4; door (1.4 m) at y=0 in x=+-50.1.
+start: {floor: 0, xy: [-53.0, 0.0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 5.0}
+  - cruise: {path: [[-53, 1.4], [-51.5, 1.4], [-51.5, -1.4], [-54.4, -1.4], [-54.4, 1.4], [-53, 1.4], [-53, 0]], speed: 0.5, fillet: 0.8}
+  - cruise: {path: [[-50, 0], [0, 0], [53, 0]], speed: 0.8, fillet: 3}
+  - hold: {seconds: 1.0}
+  - cruise: {path: [[53, 1.4], [54.4, 1.4], [54.4, -1.4], [51.5, -1.4], [51.5, 1.4], [53, 1.4], [53, 0]], speed: 0.5, fillet: 0.8}
+  - cruise: {path: [[50, 0], [0, 0], [-53, 0]], speed: 0.8, fillet: 3}
+  - hold: {seconds: 2.0}

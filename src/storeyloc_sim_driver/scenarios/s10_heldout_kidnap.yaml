@@ -1,0 +1,90 @@
+# HELD-OUT recording s10 for the Phase 4 kidnap / cold-start benchmark: never used for tuning, mapping or any
+# development. NO localization / relocalization / VO may be run on it before the frozen one-shot evaluation (bag and
+# ground truth are frozen with sha256 in data/sim/three_floor_identical/s10/SHA256SUMS). Recorded in three_floor_identical
+# (unchanged world, original IMU). Planned duration 451.9 s trajectory time (trajectory_info, incl. a 14.8 s soft settle).
+# Walking 0.8-1.0 m/s, stairs 0.4 m/s. Unlike s07-s09 (min-jerk `walk`: mean speed = peak / 1.875) the long moves use the
+# constant-speed `cruise` segment (real speed 0.8-1.0 m/s, 2 s velocity ramps), so far more distance is walked per second
+# of simulation; `walk` is kept only for the short stairs-entry hop (as in s06-s09).
+# The driver spawns on floor 0 and the cabin starts at floor 0, so the run starts on floor 0, at (3.2,-0.7) facing EAST
+# inside the grey corridor section (s06: (-3,0) W; s07: (6,0) W; s08: (-4,-0.6) E; s09: (-6,0.7) W).
+# Doors (same on every floor): N0 x=-8.42, N1 x=-0.3, S0 x=-16, S1 x=-8; floors 1 and 2 ALSO have N2 x=7.82, N3 x=15.94,
+# S2 x=0, S3 x=8, S4 x=16 (floor 0 has no doors in the grey section x 3..19). Corridor y in [-1.4,1.4].
+# Elevator cabin at (-13.58, 2.6), entered through its door (-13.58, 1.5); stairs entry via (-19.15, 0..3.1). Stairs ascent:
+# bottom landing flight 1 at y=2.1, top exit flight 2 at y=3.1; DESCENT is the reverse path.
+# Cabin tracking (starts floor 0): every ride starts with the cabin at the rig's floor, and the rig always enters and
+# leaves the cabin through its door: unlike s07-s09 (whose first walk after a ride starts at the cabin centre toward a point
+# off the door axis, i.e. cuts diagonally through the cabin / corridor wall) every exit here is a straight run out of the door.
+# Checked offline with a floor-plan + furniture script: every walk/cruise line stays >= 0.35 m from walls (except through
+# door gaps) and from furniture.
+# Route; t = scenario time from trajectory_info (ground-truth.tum / floors.csv time = t + 4.9 s (measured)):
+#  f0 (cabin 0), t 15-122: east through the GREY (featureless) corridor to its east dead end at x=18.4 (t 15-37), 4 s stop,
+#      180 deg turn (t 41-47), long walk west through the grey section to x=-8 (t 47-76), room S1 entered 3 m deep and walked
+#      2.2 m sideways to the WEST, 270 deg turn, 3 s stop (t 76-110), corridor west to the elevator (t 110-122).
+#  ride 0->1 (single floor), cabin -> 1                                                       t 122-140
+#  f1 (cabin 1), t 140-235: leave the cabin by the door (t 140-151), 13.6 m east to x=0 (t 151-170), room S2 (the only NEW
+#      room: never visited in s06-s09, never mapped; 3 m deep, 2 m sideways to the EAST, 180 deg turn, 5 s stop; t 170-200),
+#      19 m west to the stairwell (t 200-224), stairs entry (t 224-235).
+#  stairs ASCENT 1->2 (cabin stays on 1)                                                      t 235-273
+#  f2 (cabin 1), t 273-362: stairs exit and corridor west end (t 273-283), 10.7 m east (t 283-298), room N0 (3 m deep, 2.2 m
+#      sideways to the WEST, 270 deg turn the other way, 4 s stop; t 298-333), west to the stairwell (t 333-349), entry (t 349-362).
+#  stairs DESCENT 2->1 (the cabin is on 1, so the rig is at the cabin floor again)              t 362-399
+#  f1 (cabin 1), t 399-419: stairs exit, walk to the elevator; ride 1->0 (single floor, DOWN)   t 419-438, cabin -> 0
+#  f0 (cabin 0): leave the cabin by the door, 3 s stop, end.                                    t 438-452
+# Rooms: s07-s09 together visited every (floor, room) pair among N0,N1,S0,S1 on all three floors, so the only NEW room is
+# S2 on floor 1 (t 170-200; the localizer map from s06 has none of its interior). Other differences: start pose, the grey
+# corridor walked in both directions at the very start with a stop and a turn at its east end, sideways sweeps inside the
+# rooms (headings W/E/W instead of the N-S in/out of s07-s09), 3 m room depth, a 14 m excursion east on f1, one stairs UP
+# then one stairs DOWN, one single-floor ride up and one single-floor ride down.
+# Recorded 2026-11-25 (domain 85, partition rec11): sim clock span 460.5 s, peak yaw rate 2.6 rad/s (90 deg corners of the
+# sideways room sweeps, 0.6 s; s09 peaked at 2.0 rad/s at the stairs landings), peak speed 1.0 m/s.
+start: {floor: 0, xy: [3.2, -0.7], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 3.0}                                              # stop 1
+  # floor 0 (cabin 0)
+  - cruise: {path: [[18.4, 0.2]], speed: 0.9}                         # grey corridor to the east dead end
+  - hold: {seconds: 4.0}                                              # stop 2 at the east end
+  - turn: {yaw_deg: 180}
+  - cruise: {path: [[-8.0, 0.0]], speed: 1.0}                         # 26.4 m west through the grey section
+  - cruise: {path: [[-8.0, -3.0], [-10.2, -3.0]], speed: 0.8, fillet: 0.5}   # f0 S1, sideways to the west
+  - turn: {yaw_deg: 270}
+  - hold: {seconds: 3.0}                                              # stop 3
+  - cruise: {path: [[-8.0, -3.0], [-8.0, 0.0]], speed: 0.8, fillet: 0.5}
+  - cruise: {path: [[-13.58, 0.0]], speed: 0.9}
+  - elevator: {to_floor: 1, door_wait: 2.0}                           # ride 0->1, cabin -> 1
+  # floor 1 (cabin 1)
+  - cruise: {path: [[-13.58, 0.0]], speed: 0.8}                       # straight out of the cabin door
+  - cruise: {path: [[0.0, 0.0]], speed: 1.0}                          # 13.6 m east
+  - cruise: {path: [[0.0, -3.0], [2.0, -3.0]], speed: 0.8, fillet: 0.5}      # f1 S2 (new room), sideways to the east
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 5.0}                                              # stop 4
+  - cruise: {path: [[0.0, -3.0], [0.0, 0.0]], speed: 0.8, fillet: 0.5}
+  - cruise: {path: [[-19.15, 0.0]], speed: 1.0}                       # 19 m west to the stairwell door
+  - cruise: {path: [[-19.15, 2.1]], speed: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4                                                      # stairs ASCENT 1->2 (cabin stays on 1)
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  # floor 2 (cabin 1)
+  - cruise: {path: [[-19.15, 0.0]], speed: 0.9}
+  - cruise: {path: [[-8.42, 0.0]], speed: 1.0}
+  - cruise: {path: [[-8.42, 2.8], [-10.6, 2.8]], speed: 0.8, fillet: 0.5}    # f2 N0, sideways to the west
+  - turn: {yaw_deg: -270}
+  - hold: {seconds: 4.0}                                              # stop 5
+  - cruise: {path: [[-8.42, 2.8], [-8.42, 0.0]], speed: 0.8, fillet: 0.5}
+  - cruise: {path: [[-19.15, 0.0]], speed: 1.0}
+  - cruise: {path: [[-19.15, 3.1]], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4                                                      # stairs DESCENT 2->1 (rig back at the cabin floor)
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  # floor 1 again (cabin 1)
+  - cruise: {path: [[-19.15, 0.0]], speed: 0.8}
+  - cruise: {path: [[-13.58, 0.0]], speed: 0.9}
+  - elevator: {to_floor: 0, door_wait: 2.0}                           # ride 1->0 (down), cabin -> 0
+  # floor 0 (cabin 0)
+  - cruise: {path: [[-13.58, 0.0]], speed: 0.8}
+  - hold: {seconds: 3.0}

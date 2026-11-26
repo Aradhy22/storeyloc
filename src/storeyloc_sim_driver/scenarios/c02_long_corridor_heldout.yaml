@@ -1,0 +1,22 @@
+# long_corridor HELD-OUT run c02 (do not run localization on it): different speeds (0.6-1.4 m/s),
+# stops at x=-5 and x=+32, 180 deg turn in room B, return with a full 360 deg pirouette in mid-corridor at x=+10.
+start: {floor: 0, xy: [-53.0, 0.0], yaw_deg: 0.0}
+segments:
+  - hold: {seconds: 5.0}
+  - cruise: {path: [[-50, 0], [-42.5, 0.2], [-35, 0]], speed: 0.6, fillet: 3}
+  - cruise: {path: [[-25, 0.25], [-15, -0.25], [-5, 0]], speed: 1.4, fillet: 3}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[4.25, 0.35], [13.5, -0.35], [22.75, 0.35], [32, 0]], speed: 1.2, fillet: 3}
+  - hold: {seconds: 4.0}
+  - cruise: {path: [[39, 0.3], [46, -0.3], [53, 0]], speed: 0.9, fillet: 3}
+  - hold: {seconds: 1.0}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 1.0}
+  - cruise: {path: [[42.25, 0.3], [31.5, -0.3], [20.75, 0.3], [10, 0]], speed: 1.4, fillet: 3}
+  - hold: {seconds: 1.0}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 1.5}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 1.0}
+  - cruise: {path: [[-0.5, 0.3], [-11, -0.3], [-21.5, 0.3], [-32, -0.3], [-42.5, 0.3], [-53, 0]], speed: 1, fillet: 3}
+  - hold: {seconds: 2.0}

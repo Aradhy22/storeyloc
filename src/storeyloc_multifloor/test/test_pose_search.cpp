@@ -128,6 +128,169 @@ TEST(PoseSearch, GlobalKeepsTheAmbiguityTest)
   EXPECT_NE(g.why.find("ambiguous"), std::string::npos) << g.why;
 }
 
+namespace
+{
+Eigen::Isometry3d pose2(double x, double y, double yaw)
+{
+  Eigen::Isometry3d T = Eigen::Isometry3d::Identity();
+  T.linear() = Eigen::AngleAxisd(yaw, V::UnitZ()).toRotationMatrix();
+  T.translation() = V(x, y, 0.0);
+  return T;
+}
+}  // namespace
+
+TEST(CameraCandidate, NearbyCandidateIsRefinedAndAcceptedWithStrictCeilings)
+{
+  const auto map = room(true);
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const double tx = -3.1, ty = 2.2, tyaw = 2.6;
+  const auto scan = scanAt(map, tx, ty, tyaw);
+  SearchParams p;
+  p.min_inlier = 0.9; p.max_cost = 0.05; p.cand_far_dist = 0.6; p.refine_n = 8;
+  std::vector<SearchResult> cr;
+  const auto g = searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, nullptr, nullptr);
+  EXPECT_TRUE(g.ok);
+  searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, nullptr, &cr);
+  EXPECT_TRUE(cr.empty());
+  const std::vector<Eigen::Isometry3d> cands = {pose2(tx + 0.25, ty - 0.2, tyaw + 0.08)};   // camera pose: a few cm..dm off
+  searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, &cands, &cr);
+  ASSERT_EQ(cr.size(), 1u);
+  ASSERT_TRUE(cr[0].ok) << cr[0].why << " cost " << cr[0].cost << " inlier " << cr[0].inlier << " far " << cr[0].far_cost;
+  EXPECT_NEAR(cr[0].pose.translation().x(), tx, 0.08);
+  EXPECT_NEAR(cr[0].pose.translation().y(), ty, 0.08);
+  EXPECT_NEAR(yawOf(cr[0].pose), tyaw, 2.0 * M_PI / 180.0);
+}
+
+TEST(CameraCandidate, WrongCandidateIsRejectedByTheLidar)
+{
+  const auto map = room(true);
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const auto scan = scanAt(map, -3.1, 2.2, 2.6);
+  SearchParams p;
+  p.min_inlier = 0.9; p.max_cost = 0.05; p.cand_far_dist = 0.6; p.refine_n = 8;
+  std::vector<SearchResult> cr;
+  // a look-alike result from the camera: the right neighbourhood is 7 m away; this pose fits the scan badly
+  const std::vector<Eigen::Isometry3d> cands = {pose2(4.0, -2.0, 0.5), pose2(-3.1, 2.2, 2.6 + M_PI)};
+  searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, &cands, &cr);
+  ASSERT_EQ(cr.size(), 2u);
+  EXPECT_FALSE(cr[0].ok) << cr[0].why;
+  EXPECT_FALSE(cr[1].ok) << cr[1].why;   // right place, backwards
+}
+
+TEST(CameraCandidate, AmbiguityGuardStillRejectsASymmetricPlaceEvenForTheTrueCandidate)
+{
+  const auto map = room(false);   // 180-degree symmetric: the opposite pose fits equally well
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const auto scan = scanAt(map, 1.0, 0.5, 0.3);
+  SearchParams p;
+  p.min_inlier = 0.9; p.max_cost = 0.05; p.cand_far_dist = 0.6; p.refine_n = 8;
+  std::vector<SearchResult> cr;
+  const std::vector<Eigen::Isometry3d> cands = {pose2(1.0, 0.5, 0.3)};
+  searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, &cands, &cr);
+  ASSERT_EQ(cr.size(), 1u);
+  EXPECT_FALSE(cr[0].ok);
+  EXPECT_NE(cr[0].why.find("ambiguous"), std::string::npos) << cr[0].why;
+}
+
+TEST(CameraCandidate, StrictCostCeilingApplies)
+{
+  const auto map = room(true);
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const auto scan = scanAt(map, 0.8, -1.0, 0.4);
+  SearchParams p;
+  p.min_inlier = 0.9; p.max_cost = 1e-6; p.refine_n = 8;
+  std::vector<SearchResult> cr;
+  const std::vector<Eigen::Isometry3d> cands = {pose2(0.8, -1.0, 0.4)};
+  searchPoseGlobal(df, scan, 0.0, p, 0.75, M_PI / 12, &cands, &cr);
+  ASSERT_EQ(cr.size(), 1u);
+  EXPECT_FALSE(cr[0].ok);
+  EXPECT_NE(cr[0].why.find("poor fit"), std::string::npos) << cr[0].why;
+}
+
+namespace
+{
+/// 60 m straight corridor, 2.8 m wide, no features: sliding along it costs (almost) nothing within the lidar range.
+std::vector<V> corridor()
+{
+  std::vector<V> m;
+  wall(m, V(-30, -1.4, 0), V(30, -1.4, 0));
+  wall(m, V(-30, 1.4, 0), V(30, 1.4, 0));
+  return m;
+}
+}  // namespace
+
+TEST(ScanScorer, FlatnessSeparatesACorridorFromAnAsymmetricRoom)
+{
+  SearchParams p;
+  {
+    const auto map = corridor();
+    DistanceField df;
+    df.build(map, 0.1, 0.6);
+    const auto scan = scanAt(map, 0.0, 0.0, 0.0);
+    ScanScorer sc(df, scan, p);
+    ASSERT_TRUE(sc.valid());
+    const auto r = sc.refine(pose2(0.05, 0.0, 0.0), 0.3, 5.0 * M_PI / 180.0);
+    ASSERT_TRUE(r.ok);
+    EXPECT_LT(r.flat_delta, 0.008) << "sliding along the corridor axis is free: degenerate";
+  }
+  {
+    const auto map = room(true);
+    DistanceField df;
+    df.build(map, 0.1, 0.6);
+    const auto scan = scanAt(map, 0.8, -1.0, 0.4);
+    ScanScorer sc(df, scan, p);
+    const auto r = sc.refine(pose2(0.8, -1.0, 0.4), 0.3, 5.0 * M_PI / 180.0);
+    ASSERT_TRUE(r.ok);
+    EXPECT_GT(r.flat_delta, 0.02) << "a room with an asymmetric pillar constrains every axis";
+    EXPECT_LT(r.cost, 0.02);
+  }
+}
+
+TEST(ScanScorer, RefineIsBoundedAndScoresLikeScorePose)
+{
+  const auto map = room(true);
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const auto scan = scanAt(map, 0.8, -1.0, 0.4);
+  SearchParams p;
+  ScanScorer sc(df, scan, p);
+  double c1, i1, c2, i2;
+  ASSERT_TRUE(sc.score(pose2(0.8, -1.0, 0.4), &c1, &i1));
+  ASSERT_TRUE(scorePose(df, scan, pose2(0.8, -1.0, 0.4), p, &c2, &i2));
+  EXPECT_NEAR(c1, c2, 1e-12);
+  EXPECT_NEAR(i1, i2, 1e-12);
+  // started 1 m off: the 0.3 m bound keeps the result within reach of the start, the true pose is out of it
+  const auto r = sc.refine(pose2(1.8, -1.0, 0.4), 0.3, 5.0 * M_PI / 180.0);
+  EXPECT_LE((r.pose.translation().head<2>() - Eigen::Vector2d(1.8, -1.0)).norm(), 0.3 + 1e-6);
+  EXPECT_GT(r.cost, 0.03);
+  const auto r2 = sc.refine(pose2(0.95, -0.9, 0.45), 0.3, 5.0 * M_PI / 180.0);
+  EXPECT_NEAR(r2.pose.translation().x(), 0.8, 0.06);
+  EXPECT_LT(r2.cost, 0.02);
+}
+
+TEST(ScanScorer, GridAndLocalCandidatesAreDistinctSortedAndIncludeTheTruth)
+{
+  const auto map = room(true);
+  DistanceField df;
+  df.build(map, 0.1, 0.6);
+  const double tx = -3.1, ty = 2.2, tyaw = 2.6;
+  const auto scan = scanAt(map, tx, ty, tyaw);
+  SearchParams p;
+  ScanScorer sc(df, scan, p);
+  const auto g = sc.gridCandidates(0.0, 0.75, M_PI / 12, 20);
+  ASSERT_GE(g.size(), 5u);
+  for (size_t i = 1; i < g.size(); ++i) {EXPECT_LE(g[i - 1].cost, g[i].cost);}
+  EXPECT_NEAR(g.front().pose.translation().x(), tx, 0.1);
+  EXPECT_NEAR(g.front().pose.translation().y(), ty, 0.1);
+  const auto l = sc.localCandidates({seed(-2.0, 1.5, 2.0)}, 2.0, M_PI / 4, 10);
+  ASSERT_FALSE(l.empty());
+  EXPECT_NEAR(l.front().pose.translation().x(), tx, 0.1);
+}
+
 TEST(PoseSearch, MaxCostRejectsMediocreFit)
 {
   const auto map = room(true);

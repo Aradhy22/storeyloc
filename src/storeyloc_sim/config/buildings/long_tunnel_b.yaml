@@ -1,0 +1,14 @@
+# Same world as long_tunnel.yaml (same seed => identical geometry and textures) but the rig model starts in room B.
+#   python3 scripts/generate_long_corridor.py config/buildings/long_tunnel_b.yaml worlds/long_tunnel_b
+name: long_tunnel
+seed: 11
+corridor_length: 300.0
+corridor_width: 2.8
+height: 3.3
+flat_length: 290.0
+imu:   # consumer MEMS, same as long_corridor
+  gyro_noise: 0.003
+  gyro_bias_stddev: 0.003
+  accel_noise: 0.03
+  accel_bias_stddev: 0.05
+rig_offset: [153.0, 0.0, 1.0]    # gantry starts in room B (for the B->A held-out run)

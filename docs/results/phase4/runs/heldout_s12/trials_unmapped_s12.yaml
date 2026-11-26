@@ -1,0 +1,60 @@
+seed: 20261128
+note: 'Secondary set of s12: cold starts inside an unmapped room (mapped_mask.json).
+  play_s = bag seconds from t0 (exact, through the bag /clock timing (run_kidnap_trials.bag_offset:
+  int(offset(t0 + play_sim_s) - offset(t0) + 1))); play_sim_s = ceil(exit_t + 20 -
+  t0) + 2 sim seconds.'
+trials:
+- id: unm_s12_01
+  kind: cold_unmapped
+  rec: s12
+  floor: 1
+  t0: 274.0
+  room: N2
+  exit_t: 304.12
+  play_s: 58
+  play_sim_s: 53
+- id: unm_s12_02
+  kind: cold_unmapped
+  rec: s12
+  floor: 1
+  t0: 300.0
+  room: N2
+  exit_t: 304.12
+  play_s: 30
+  play_sim_s: 27
+- id: unm_s12_03
+  kind: cold_unmapped
+  rec: s12
+  floor: 1
+  t0: 324.0
+  room: N3
+  exit_t: 341.64
+  play_s: 44
+  play_sim_s: 40
+- id: unm_s12_04
+  kind: cold_unmapped
+  rec: s12
+  floor: 1
+  t0: 336.0
+  room: N3
+  exit_t: 341.64
+  play_s: 31
+  play_sim_s: 28
+- id: unm_s12_05
+  kind: cold_unmapped
+  rec: s12
+  floor: 2
+  t0: 536.0
+  room: S2
+  exit_t: 550.6
+  play_s: 41
+  play_sim_s: 37
+- id: unm_s12_06
+  kind: cold_unmapped
+  rec: s12
+  floor: 2
+  t0: 546.0
+  room: S2
+  exit_t: 550.6
+  play_s: 30
+  play_sim_s: 27

@@ -1,0 +1,7 @@
+done-check (full mode, fixed in advance): cold start success 12/15 (need >= 14/15), kidnap success 12/15 (need >= 14/15) -> FAIL
+  failed: cold_s10_11 (no pose published)
+  failed: cold_s10_12 (no good pose within 10 s)
+  failed: cold_s10_13 (no good pose within 10 s)
+  failed: kidnap_s10_11 (never recovered)
+  failed: kidnap_s10_12 (recovered too late)
+  failed: kidnap_s10_13 (recovered too late)

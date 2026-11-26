@@ -564,7 +564,15 @@ class Building:
             return ('    <link name="%s"><gravity>false</gravity>'
                     '<inertial><mass>5</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz></inertia></inertial></link>' % name)
 
+        # Optional spec key "rig_offset": [x, y, z] places the rig model (gantry zero) at that world
+        # pose; joint limits are shifted so the rig can still reach the same world volume. The
+        # scenario driver reads it back from building.json (rig.model_offset) and subtracts it from
+        # its absolute commands. Absent -> rig model at the world origin (unchanged behaviour).
+        off = list(self.spec.get("rig_offset") or [0.0, 0.0, 0.0])
+
         def pjoint(name, parent, child, axis, lo, hi, damping=3000):
+            o = off["xyz".index(name.split("_")[-1])] if name.split("_")[-1] in "xyz" else 0.0
+            lo, hi = lo - o, hi - o
             return ('    <joint name="%s" type="prismatic"><parent>%s</parent><child>%s</child>'
                     '<axis><xyz>%s</xyz><limit><lower>%g</lower><upper>%g</upper><effort>100000</effort><velocity>10</velocity></limit>'
                     '<dynamics><damping>%g</damping></dynamics></axis></joint>' % (name, parent, child, axis, lo, hi, damping))
@@ -575,8 +583,22 @@ class Building:
                     '<i_max>%g</i_max><i_min>%g</i_min><cmd_max>100000</cmd_max><cmd_min>-100000</cmd_min></plugin>'
                     % (joint, topic, p, i, imax, -imax))
 
-        noise3 = lambda tag, sd: "<%s>%s</%s>" % (tag, "".join(
-            '<%s><noise type="gaussian"><mean>0</mean><stddev>%g</stddev></noise></%s>' % (a, sd, a) for a in "xyz"), tag)
+        # Optional spec key "imu": {gyro_noise, gyro_bias_stddev, accel_noise, accel_bias_stddev}
+        # adds gz-sensors gaussian white noise plus a constant per-run bias (bias_mean 0).
+        # Absent -> the original near-ideal IMU (three_floor_* worlds are unchanged).
+        imu_cfg = self.spec.get("imu")
+
+        def noise3(tag, sd, bias_sd=None):
+            def one(a):
+                extra = ("<bias_mean>0</bias_mean><bias_stddev>%g</bias_stddev>" % bias_sd) if bias_sd else ""
+                return ('<%s><noise type="gaussian"><mean>0</mean><stddev>%g</stddev>%s</noise></%s>'
+                        % (a, sd, extra, a))
+            return "<%s>%s</%s>" % (tag, "".join(one(a) for a in "xyz"), tag)
+        if imu_cfg:
+            imu_noise = (noise3("angular_velocity", imu_cfg["gyro_noise"], imu_cfg.get("gyro_bias_stddev")),
+                         noise3("linear_acceleration", imu_cfg["accel_noise"], imu_cfg.get("accel_bias_stddev")))
+        else:
+            imu_noise = (noise3("angular_velocity", 0.0002), noise3("linear_acceleration", 0.01))
         body = '''    <link name="rig_body">
       <inertial><mass>5</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz></inertia></inertial>
       <gravity>false</gravity>
@@ -607,12 +629,12 @@ class Building:
         <gz_frame_id>imu_link</gz_frame_id>
         <air_pressure><reference_altitude>0</reference_altitude>
           <pressure><noise type="gaussian"><mean>0</mean><stddev>1.0</stddev></noise></pressure></air_pressure></sensor>
-    </link>''' % (noise3("angular_velocity", 0.0002), noise3("linear_acceleration", 0.01))
+    </link>''' % imu_noise
         yaw_joint = ('    <joint name="gantry_yaw" type="revolute"><parent>gantry_z_link</parent><child>rig_body</child>'
                      '<axis><xyz>0 0 1</xyz><limit><lower>-1e6</lower><upper>1e6</upper><effort>10000</effort><velocity>20</velocity></limit>'
                      '<dynamics><damping>30</damping></dynamics></axis></joint>')
         return "\n".join([
-            '  <model name="rig"><pose>0 0 0 0 0 0</pose>',
+            '  <model name="rig"><pose>%s 0 0 0</pose>' % f6(off),
             body, glink("gantry_x_link"), glink("gantry_y_link"), glink("gantry_z_link"),
             pjoint("gantry_x", "world", "gantry_x_link", "1 0 0", X0 - 5, X1 + 5),
             pjoint("gantry_y", "gantry_x_link", "gantry_y_link", "0 1 0", Y0 - 5, Y1 + 5),

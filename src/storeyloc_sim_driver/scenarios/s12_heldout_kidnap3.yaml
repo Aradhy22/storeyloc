@@ -1,0 +1,126 @@
+# HELD-OUT recording s12 for the Phase 4 one-shot kidnap / cold-start benchmark (third held-out set, after s10 and s11): never
+# used for tuning, mapping or any development. NO localization / relocalization / VO / VIO / bag replay / ROS node may be run
+# on it, and its camera images must not be looked at, before the frozen one-shot evaluation (bag and ground truth are frozen
+# with sha256 in data/sim/three_floor_identical/s12/SHA256SUMS). Recorded in three_floor_identical (unchanged world, original
+# IMU). Planned duration 637.7 s trajectory time (installed trajectory_info; 637.8 s for the driver trajectory with its launch
+# fillet 0.3), incl. a 7.9 s soft settle from the spawn pose.
+# Walking 0.8-0.9 m/s with the constant-speed `cruise` segment (as s10/s11), stairs 0.4 m/s, `walk` only for the short
+# stairs-entry hop. UNLIKE s10/s11 the corridor legs and the room sweeps are chained into long continuous cruise paths
+# (corners rounded with fillet 0.8): the rig does not stop at every door, it only stops (rest, turn in place, 3 s) at the
+# deep end of the out-and-back room visits and in the dwells. Peak commanded yaw rate about 2.1 rad/s (90 deg corners,
+# fillet 0.8 at 0.9 m/s; turn segments peak at 1.0 rad/s), lower than s10/s11 (2.6 / 2.3 rad/s).
+# The driver spawns on floor 0 and the cabin starts at floor 0, so the run starts on floor 0, at (1.0,-0.6) facing NORTH
+# (yaw +90 deg, towards the corridor's north wall, 2 m ahead) (s06: (-3,0) W; s07: (6,0) W; s08: (-4,-0.6) E; s09: (-6,0.7) W;
+# s10: (3.2,-0.7) E; s11: (-1.8,0.6) S).
+# Doors: N0 x=-8.42, S0 x=-16, S1 x=-8 on EVERY floor; floors 1 and 2 ALSO have N1 x=-0.3, N2 x=7.82, N3 x=15.94, S2 x=0,
+# S3 x=8, S4 x=16 (floor 0 has NO door in x 3..19 and, because N1 (x -4.26..3.66) and S2 (x -3.9..3.9) overlap that grey
+# section, none for N1 or S2 either: on floor 0 only N0, S0, S1 can be entered). Corridor y in [-1.4,1.4].
+# Elevator cabin at (-13.58, 2.6), entered through its door (-13.58, 1.5); stairs entry via (-19.15, 0..3.1). Stairs ascent:
+# bottom landing flight 1 at y=2.1, top exit flight 2 at y=3.1; DESCENT is the reverse path.
+# Floor order 0 -> (elevator, one floor) -> 1 -> (stairs ascent) -> 2: a single monotone ascent, the run ends on floor 2
+# (s10: 0,1,2,1,0 with a descent and a ride down; s11: 0,2,1). It uses the elevator once and the stairs once.
+# Map coverage: the localizer map (p3_s06b, from s06) contains the corridors and ONLY rooms N1, S0, S1. Every other room is
+# unmapped. This recording has plenty of MAPPED time on every floor (S0 and S1 on floor 0, where N1 cannot be entered; N1, S0 and
+# S1 on floors 1 and 2, each swept DEEP: S0 8.9-9.5 m beyond the corridor wall plane through the gap between its furniture,
+# S1 9.5-9.9 m (west lane down, east lane back), N1 9.5-9.9 m along its free east lane x=2.0-2.4) plus three dwells in UNMAPPED
+# rooms:
+#   f1 N2 (door 7.82), f1 N3 (door 15.94), f2 S2 (door 0.0).
+# N3 was never visited by any earlier recording (s06-s11); N2 and S2 on these floors were not visited either (s11 dwelled in
+# N2 on f2, s10 in S2 on f1; s11's dwell rooms f0 N0, f2 N2, f1 S3 are not reused as (floor, room) pairs). S4 was rejected: its
+# furniture leaves no 0.8 m clearance for a 2.6-2.9 m sideways leg on either side. Each dwell goes 4.1-4.3 m beyond the door wall
+# plane (5.6-5.8 m from the corridor axis) with sideways motion (a 2.82 / 2.84 / 2.9 m leg along y=+-2.4 to the WEST, then a
+# 3.2-3.4 m pocket along the room side), a turn (270 / 180 / 180 deg) and a 3 s stop, and is followed by >= 60 s of walking in
+# MAPPED space before the next stairs / the end of the run (measured on the recorded ground truth: N2 107 s, but with the N3
+# dwell in between; N3 70 s of corridor, S1 loop and corridor to the stairwell; S2 95 s of corridor, S1 loop, S0 sweep and
+# corridor to the end).
+# Cabin tracking (starts floor 0): the single ride starts with the cabin at the rig's floor (0), the rig enters and leaves the
+# cabin through its door: the exit is a straight run out of the door (s07-s09 cut diagonally through the walls). After the
+# ride 0->1 the cabin stays on floor 1; the stairs ascent 1->2 leaves it there (so on f2 the shaft is empty, as it was during
+# the s06 mapping run; on f1 the cabin is present at the door, unlike during mapping, where it sat at floor 0 until the
+# final ride).
+# Checked offline with a floor-plan + furniture script (rotated furniture footprints, floor_plan_walls boxes, the driver's path
+# builder ported to python and sampled at 50 Hz on the commanded trajectory): every walk/cruise line stays >= 0.45 m from walls
+# (door passages are centred on the door axis, offsets 0.000 m at every room door) and >= 0.88 m from furniture; the lidar
+# point never enters a wall box (0.00 s on the commanded trajectory).
+# Route; t = scenario time of the driver trajectory (ground-truth.tum / floors.csv time = t + a recording-specific offset):
+#  f0 (cabin 0), t 8-128: hold at the start (t 8-11), east along the corridor into the GREY (featureless) section to x=8
+#      (t 11-23), 180 deg turn, 3 s stop (t 23-32), west through the grey section and the corridor to the S1 door (t 32-53), S1
+#      (mapped) west-lane loop 9.7 m deep, back on the east lane (inside t 53-79), west to the S0 door (t 79-91), S0 (mapped) deep:
+#      x=-16 south, south-east through the furniture gap to (-14.5,-10.6), 180 deg turn, 3 s stop (t 102-111; inside t 91-123),
+#      back to the corridor and east to the cabin door (t 111-128).
+#  ride 0->1 (single floor), cabin -> 1                                                       t 128-146
+#  f1 (cabin 1), t 146-412 (one long stay): straight out of the cabin door (t 146-157), S0 (mapped) deep to (-13.4,-10.4), -180
+#      deg turn, 3 s stop (t 177-186, inside t 165-198), east through the corridor to N1 and N1 (mapped) 9.9 m deep along x=2.4,
+#      180 deg turn, 3 s stop (t 232-241, inside t 218-256), east to the N2 door and N2 dwell (UNMAPPED; 4.1 m deep, west pocket
+#      x=5.0, 270 deg turn, 3 s stop t 276-288; inside t 268-299), east to the N3 door and N3 dwell (UNMAPPED; 4.3 m deep, west
+#      pocket x=13.1, -180 deg turn, 3 s stop t 319-328; inside t 311-336), the whole corridor west (24 m) to the S1 door, S1
+#      (mapped) west-lane loop (inside t 366-391), west to the stairwell (this last cruise is t 328-408), entry (t 408-412).
+#  stairs ASCENT 1->2 (cabin stays on 1)                                                      t 412-449
+#  f2 (cabin 1), t 449-638 (one long stay): stairs exit, corridor east 19 m, N1 (mapped) 9.5 m deep along x=2.0, 180 deg turn,
+#      3 s stop (t 494-503, inside t 480-516), S2 dwell (UNMAPPED; 4.2 m deep, west pocket x=-2.9, 180 deg turn, 3 s stop t
+#      528-537; inside t 520-545), corridor west to the S1 door, S1 (mapped) west-lane loop (inside t 557-584), west to S0
+#      (mapped) deep to (-15.0,-11.0), 180 deg turn, 3 s stop (t 607-616; inside t 596-628), back to the corridor and east to
+#      x=-12, 3 s stop, end (t 635-638).
+# Time per floor outside rides / stairs / cabin / settle, measured on the recorded ground truth: mapped space (corridor +
+# N1/S0/S1) f0 125 s, f1 194 s, f2 158 s; unmapped rooms f1 31 s (N2) + 26 s (N3), f2 25 s (S2); the rest is door-plane
+# crossings and the stairwell / cabin zone.
+# Differences from s06-s11: new start pose and heading; a monotone floor order (one elevator ride up, one stairs flight up,
+# no descent) so the run ends on floor 2; chained continuous cruise paths instead of a stop at every door; every mapped room
+# swept 9-10 m deep (s11: 3-6 m), so the deep, far-from-corridor parts of N1/S0/S1 are covered on every floor; three unmapped
+# dwells in N2 / N3 on f1 and S2 on f2 (west pockets); the grey corridor entered only to x=8 at the very start.
+# Recorded 2026-11-26 (domain 93, partition rec_s12, install_sim4 driver as for s10/s11): sim clock span 645.4 s, scenario
+# duration 637.8 s, ground truth 32076 rows (GT t 4.38-645.88; the rig rests at the final pose for about 2.6 s after the
+# trajectory ends), every topic at its nominal rate (lidar 10.00 Hz, imu 200.00 Hz, odom 50.00 Hz; no gap > 0.5 s in any sensor
+# topic, in the first 60 s or in the whole run), 0.00 s of the lidar point inside a wall box, GT clearance >= 0.433 m to
+# walls and >= 0.868 m to furniture, peak GT yaw rate 2.0 rad/s, peak speed 0.90 m/s.
+# Ground-truth times (GT t = scenario t + 5.50 s, floors.csv time = t + 5.42 s; the offset differs between recordings): f0 stay
+# 16-133 (settle ends GT 13.4), ride 0->1 (floor changes at floors.csv t=149.7), f1 stay 152-413 (N2 dwell inside GT
+# 273.3-304.1, N3 dwell inside GT 316.2-341.6), stairs ascent 1->2 (floor changes at floors.csv t=454.8), f2 stay 456-643
+# (S2 dwell inside GT 525.2-550.6). Mapped rooms (GT inside time): f0 S1 58.7-84.7, S0 96.6-128.2; f1 S0 171.1-203.2, N1
+# 223.6-261.2, S1 371.3-396.1; f2 N1 485.8-521.6, S1 562.5-589.3, S0 601.2-633.4.
+
+start: {floor: 0, xy: [1.0, -0.6], yaw_deg: 90.0}
+segments:
+  - hold: {seconds: 3.0}
+  # ---- floor 0 (cabin 0)
+  - cruise: {path: [[8.0, 0.0]], speed: 0.9}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-8.0, 0.0], [-8.0, -2.6], [-11.0, -2.6], [-11.0, -11.2], [-9.0, -11.2], [-9.0, -4.4], [-8.0, -2.4], [-8.0, 0.0], [-16.0, 0.0], [-16.0, -6.4], [-14.9, -8.2], [-14.5, -10.6]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-14.9, -8.2], [-16.0, -6.4], [-16.0, 0.0], [-13.58, 0.0]], speed: 0.9, fillet: 0.8}
+  - elevator: {to_floor: 1, door_wait: 2.0}
+  # ---- floor 1 (cabin 1)
+  - cruise: {path: [[-13.58, 0.0]], speed: 0.8}
+  - cruise: {path: [[-16.0, 0.0], [-16.0, -6.4], [-14.6, -8.3], [-13.4, -10.4]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: -180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-14.6, -8.3], [-16.0, -6.4], [-16.0, 0.0], [-0.3, 0.0], [-0.3, 2.6], [2.4, 2.6], [2.4, 11.4]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[2.4, 2.6], [-0.3, 2.6], [-0.3, 0.0], [7.82, 0.0], [7.82, 2.4], [5.0, 2.4], [5.0, 5.6]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 270}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[5.0, 2.4], [7.82, 2.4], [7.82, 0.0], [15.94, 0.0], [15.94, 2.4], [13.1, 2.4], [13.1, 5.8]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: -180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[13.1, 2.4], [15.94, 2.4], [15.94, 0.0], [-8.0, 0.0], [-8.0, -2.6], [-10.6, -2.6], [-10.6, -11.0], [-8.8, -11.0], [-8.8, -4.4], [-8.0, -2.4], [-8.0, 0.0], [-19.15, 0.0], [-19.15, 2.1]], speed: 0.9, fillet: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  # ---- floor 2 (cabin 1)
+  - cruise: {path: [[-19.15, 0.0], [-0.3, 0.0], [-0.3, 2.6], [2.0, 2.6], [2.0, 11.0]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[2.0, 2.6], [-0.3, 2.6], [-0.3, 0.4], [0.0, -0.4], [0.0, -2.4], [-2.9, -2.4], [-2.9, -5.7]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-2.9, -2.4], [0.0, -2.4], [0.0, 0.0], [-8.0, 0.0], [-8.0, -2.6], [-11.2, -2.6], [-11.2, -11.4], [-9.2, -11.4], [-9.2, -4.4], [-8.0, -2.4], [-8.0, 0.0], [-16.0, 0.0], [-16.0, -6.4], [-15.1, -8.4], [-15.0, -11.0]], speed: 0.9, fillet: 0.8}
+  - turn: {yaw_deg: 180}
+  - hold: {seconds: 3.0}
+  - cruise: {path: [[-15.1, -8.4], [-16.0, -6.4], [-16.0, 0.0], [-12.0, 0.0]], speed: 0.9, fillet: 0.8}
+  - hold: {seconds: 3.0}

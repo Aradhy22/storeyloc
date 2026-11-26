@@ -17,6 +17,8 @@ source "$WS/scripts/env_localhost.sh"
 set +u
 source /opt/ros/jazzy/setup.bash
 source "$WS/install/setup.bash"
+# optional overlay (e.g. EXTRA_SETUP=$WS/install_sim4/setup.bash for a separately built storeyloc_sim)
+[ -n "${EXTRA_SETUP:-}" ] && source "$EXTRA_SETUP"
 set -u
 [ -f "$SCEN" ] || { echo "scenario not found: $SCEN" >&2; exit 1; }
 BJSON="$(ros2 pkg prefix storeyloc_sim)/share/storeyloc_sim/worlds/$WORLD/building.json"
@@ -80,9 +82,14 @@ if [ -n "$nodes" ]; then echo "ERROR: ROS nodes already visible on ROS_DOMAIN_ID
 
 DUR0=$(ros2 run storeyloc_sim_driver trajectory_info "$SCEN" "$BJSON" 2>/dev/null | awk '/duration_s/{print $2}')
 printf 'scenario: %s\nworld: %s\nexpected_duration_s: %s\n' "$SCEN" "$WORLD" "${DUR0:-0}" > "$OUT/meta.yaml"
+{ echo "start_time: $(date -Is)"; echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID"; echo "GZ_PARTITION=$GZ_PARTITION"
+  echo "GZ_IP=${GZ_IP:-}"; echo "ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-}"
+  echo "CYCLONEDDS_URI=${CYCLONEDDS_URI:-}"; echo "RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-}"
+  echo "EXTRA_SETUP=${EXTRA_SETUP:-}"; echo "record_script_pid=$$"; } > "$OUT/env.txt"
 log "world=$WORLD scenario=$SCEN out=$OUT domain=$ROS_DOMAIN_ID partition=$GZ_PARTITION"
 ros2 launch storeyloc_sim sim.launch.py world:="$WORLD" headless:=true >"$OUT/sim.log" 2>&1 &
 SIM_PID=$!
+echo "sim_launch_pid=$SIM_PID" >> "$OUT/env.txt"
 log "sim launched pid $SIM_PID; waiting for /clock"
 if ! timeout 180 ros2 topic echo --no-daemon --once /clock >/dev/null 2>&1; then
   log "ERROR: /clock never appeared"; exit 2
@@ -90,12 +97,14 @@ fi
 log "/clock up; starting bag recorder"
 ros2 bag record -s mcap --storage-preset-profile zstd_fast -o "$OUT/bag" $TOPICS >"$OUT/bag_record.log" 2>&1 &
 REC_PID=$!
+echo "recorder_pid=$REC_PID" >> "$OUT/env.txt"
 sleep 5   # let subscriptions/discovery settle before motion starts
 kill -0 "$REC_PID" 2>/dev/null || { log "ERROR: recorder died"; exit 3; }
 
 log "starting driver"
 ros2 launch storeyloc_sim_driver drive.launch.py scenario_file:="$SCEN" building_json:="$BJSON" out_dir:="$OUT" >"$OUT/driver.log" 2>&1 &
 DRV_PID=$!
+echo "driver_pid=$DRV_PID" >> "$OUT/env.txt"
 log "driver pid $DRV_PID; waiting for /scenario/done"
 RC=0
 DUR=$(ros2 run storeyloc_sim_driver trajectory_info "$SCEN" "$BJSON" 2>/dev/null | awk '/duration_s/{print $2}')
