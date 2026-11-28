@@ -183,8 +183,8 @@ Fix-round done-check (dev data only: s10 and s11 are both development data now; 
 Held-out done-check for s12 as first planned (same as s11): PRIMARY full mode cold >= 14/15 AND kidnap >= 14/15; SECONDARY 0 wrong
 poses after t0 in the unmapped-start set (full mode). The trial generator and eval are unchanged; only the seed and the recording are new.
 
-User decision (2026-11-26, after the s11 result and the T11a design, before the fixes were run and before s12 was evaluated), verbatim:
-"kidnap (13/15) is good enough because other two also dont fail it just take a more time to recover".
+User decision (2026-11-26, after the s11 result and the T11a design, before the fixes were run and before s12 was evaluated), paraphrased:
+the owner decided that 13/15 is acceptable because the two misses recovered late rather than failing.
 - s11 record: the frozen rule FAIL (kidnap 13/15 vs >= 14/15) stays in the record, unchanged. The project owner accepts 13/15 on the stated
   grounds. Nuance for the write-up: kidnap_s11_07 is purely slow (0 wrong poses, correct at +18.9 s). kidnap_s11_01 published a wrong pose
   for 17 s after a detection, then recovered correctly at +17.6 s; Fix 1 addresses this. Neither had a false accept (b).

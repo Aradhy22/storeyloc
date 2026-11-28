@@ -10,3 +10,7 @@ __pycache__/
 .claude/settings.local.json
 data/
 .venv-eval/
+
+# AI-assistant workflow files: kept locally, not published
+CLAUDE.md
+.claude/
