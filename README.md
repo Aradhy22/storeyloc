@@ -1,19 +1,44 @@
 # StoreyLoc
 
-**Multi-floor robot localization in a saved map, with LiDAR, camera, IMU and barometer, on ROS 2 Jazzy.**
+**A robot that always knows where it is — and which floor it is on — inside a multi-storey building.**
 
-StoreyLoc localizes a robot inside a map it built earlier of a **multi-storey building**. It knows which floor the robot is on, it
-switches floors through **stairs and elevators** on its own, it keeps working in **featureless corridors**, and it tries to
-recover when the robot is **kidnapped** or starts with no idea where it is.
+![ROS 2 Jazzy](https://img.shields.io/badge/ROS%202-Jazzy-22314E?logo=ros)
+![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic-F58113)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-![StoreyLoc demo run](docs/media/storeyloc_hero.jpg)
+![StoreyLoc demo: the robot climbs the stairs to the top floor, takes the elevator to the middle floor and walks back down](docs/media/storeyloc_demo.gif)
 
-*Demo run s13 replayed in RViz: ground floor to the top by stairs, elevator to the middle floor, stairs back to the ground.
-Green = StoreyLoc's estimate, red = ground truth; the panel shows the floor estimate. A 6-minute explainer video
-(`storeyloc_explainer.mp4`, about 245 MB) was made with the project; it is not stored in git because of its size.*
+*The robot (red = true position, green = StoreyLoc's estimate) walks up two flights of stairs, rides the elevator down one
+floor and takes the stairs back to the ground floor. The panel shows the floor StoreyLoc believes it is on (replay at 8×).*
 
-> All results below come from **simulation** (Gazebo Harmonic, one generated building with three identical floors). No real
-> robot or real dataset has been used yet. Every number links to a write-up that lists its caveats.
+**🎬 [Watch the 6-minute explainer video](https://github.com/Aradhy22/storeyloc/releases/tag/v1.0)**
+
+## In plain words
+
+GPS does not work indoors, so a robot finds its position by matching what its laser scanner (LiDAR) sees against a map.
+In a building with **identical floors** that breaks down: every floor looks the same, elevators move the robot while the view
+stays still, long empty corridors give the scanner nothing to hold on to, and a robot that gets picked up and moved has to
+notice and find itself again.
+
+**StoreyLoc** solves this for a robot that has mapped the building once. It combines a laser scanner, a camera, an inertial
+sensor and a barometer, and it:
+
+- knows **which floor** it is on, and only lets the floor change at **stairs and elevators**;
+- re-finds itself within a fraction of a second after **every stair climb and elevator ride**;
+- stays accurate in a **300 m featureless tunnel**, where laser-only localization drifts tens of metres;
+- keeps **several guesses** when lost and accepts one only after strict checks.
+
+| Highlight (simulation) | Result |
+|---|---|
+| Position error, one floor | **1.7 cm** |
+| Position error, three floors with stairs and elevator (held-out run) | **4.6 cm**, 0 losses, back on track in **0.02-0.08 s** after every ride |
+| 300 m featureless tunnel | **0.24 m** vs **42.5 m** for the best laser-only setup |
+| Recovering from being kidnapped (held-out set s11) | **13 / 15** trials (strict target 14 / 15 not yet met) |
+
+Built with **ROS 2 Jazzy**, **C++** and **Python**, tested in **Gazebo Harmonic** with a generated three-floor building, and
+evaluated with frozen, one-shot held-out tests. Everything so far is **simulation only**.
 
 ---
 
@@ -100,6 +125,8 @@ saw from the doorway, where camera matches are rarely right and the safety rules
 The demo run s13 (`src/storeyloc_sim_driver/scenarios/s13_demo_journey.yaml`) is a new recording made for the explainer video.
 Over the whole run the ATE is 15.3 cm, because of one 0.3 s lost episode (max 6.2 m) during a stair descent in the prelude,
 before the shown stretch. On the shown stretch (sim 236-486 s) it is 4.6 cm RMS (max 10.6 cm). Floor accuracy is 96.2 % strict and 100 % tolerant.
+
+![Demo run s13 in RViz with the floor-status panel](docs/media/storeyloc_hero.jpg)
 
 ![Kidnap recovery](docs/media/storeyloc_kidnap.jpg)
 
