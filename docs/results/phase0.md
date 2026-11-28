@@ -40,7 +40,7 @@ Sources imported inside the image from the pinned commits; no host sources used.
 - Wall clock ≈ 28 min; image content size 2.06 GB
 
 ## Fresh clone with the repo's own scripts (native)
-`git clone` of commit `d5f2114` → `scripts/import_sources.sh` → `rosdep check` → `scripts/build.sh` → `scripts/test.sh`
+`git clone` of commit `685fd14` (the Phase 0 commit; its ID changed when the history was cleaned on 2026-11-28) → `scripts/import_sources.sh` → `rosdep check` → `scripts/build.sh` → `scripts/test.sh`
 
 - import_sources: exit 0, all 3 SHAs reported `OK`
 - rosdep check: "All system dependencies have been satisfied" (`setup_deps.sh` itself needs sudo; it was exercised in the Docker build)
