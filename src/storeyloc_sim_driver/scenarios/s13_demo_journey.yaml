@@ -1,0 +1,62 @@
+# DEMO run s13 (2026-11-28) for the explainer video: NOT a held-out test and never used for tuning.
+# Shown part ("the journey"): ground floor -> top floor by STAIRS (0->1->2), top -> middle floor by ELEVATOR (2->1),
+# middle -> ground floor by STAIRS (1->0).
+# The driver cannot move an empty cabin and the cabin starts at floor 0, so a prelude first rides the elevator 0->2
+# (cabin -> 2) and walks back down the stairs 2->1->0; the cabin then waits on floor 2 for the 2->1 ride.
+# Coordinates as in s08/s09: elevator (-13.58, 0) entry from the corridor; stairs entry via (-19.15, 0..3.1);
+# ascent flights start at y=2.1 and arrive at y=3.1, descent = reverse path. Walking 0.9-1.0 m/s, stairs 0.4 m/s.
+start: {floor: 0, xy: [-9.0, 0.0], yaw_deg: 180.0}
+segments:
+  - hold: {seconds: 6.0}                       # still IMU window (VIO initialisation)
+  # prelude: put the cabin on floor 2
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - elevator: {to_floor: 2, door_wait: 2.0}    # ride 0->2, cabin -> 2
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:
+      to_floor: 1
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:
+      to_floor: 0
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  - walk: {to: [-12.0, 0.0], speed: 1.1}       # end of prelude: back on the ground floor, east of the stairs
+  # ---- the journey (shown at 8x in the video) ----
+  - walk: {to: [-19.15, 0.0], speed: 1.1}      # ground floor, west to the stairs
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:                                    # stairs 0->1
+      to_floor: 1
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-18.6, 2.1], speed: 0.8}
+  - stairs:                                    # stairs 1->2
+      to_floor: 2
+      path: [[-16.08, 2.1], [-15.4, 2.1], [-15.4, 3.1], [-16.08, 3.1], [-18.6, 3.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  - walk: {to: [-13.58, 0.0], speed: 1.1}      # top floor, to the elevator
+  - elevator: {to_floor: 1, door_wait: 2.0}    # ride 2->1 (the cabin is on 2)
+  - walk: {to: [-13.58, 0.0], speed: 0.9}
+  - walk: {to: [-19.15, 0.0], speed: 1.1}      # middle floor, to the stairs
+  - walk: {to: [-19.15, 3.1], speed: 0.8}
+  - walk: {to: [-18.6, 3.1], speed: 0.8}
+  - stairs:                                    # stairs 1->0
+      to_floor: 0
+      path: [[-16.08, 3.1], [-15.4, 3.1], [-15.4, 2.1], [-16.08, 2.1], [-18.6, 2.1]]
+      speed: 0.4
+  - walk: {to: [-19.15, 2.1], speed: 0.8}
+  - walk: {to: [-19.15, 0.0], speed: 0.9}
+  - walk: {to: [-12.0, 0.0], speed: 1.1}       # ground floor again
+  - hold: {seconds: 3.0}
