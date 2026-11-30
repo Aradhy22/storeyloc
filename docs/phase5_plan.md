@@ -93,5 +93,19 @@ Prototype as a Python tool on (a) the simulation recordings (ground truth availa
 Elevator-LIO (ride counts per sequence from the paper's Table III; return-to-start sequences give a zero-sum check). Only
 then port to the C++ node behind `use_barometer:=false`.
 
+## T2 prototype v1 results (2026-11-30, `scripts/real/imu_ride_detect.py`, `data/results/phase5/rides_eval_v1.json`)
+
+IMU-only elevator ride detection and height (complementary-filter attitude, world-frame vertical acceleration, pulse pairing,
+zero-velocity-bounded double integration; stairs are not handled by this detector):
+- Simulation (truth from floors.csv): all elevator floor changes correct (height / 3.5 m rounded) in 7 of 9 runs
+  (s03, s07, s08, s09, s10, s11, s13); s09 heights +3.53 / +3.53 / -6.59 m vs +3.5 / +3.5 / -7.0 m. Wrong: s04 (stairs right
+  before the elevator: wrong pulse pairing, +7.99 / -1.99 vs +3.5 / -7.0) and s12 (a false 1.02 m "ride" during stairs).
+- Elevator-LIO (paper Table III segment counts): 72 detected of 79; exact count in 14 of 20 sequences; 0 detected in
+  Office3, Office4, Office5 (to investigate); per-floor heights ~3.7-3.9 m in the office building; Dormitory4: 11 rides of
+  ~5.9 m and one -63 m descent (paper: 138.9 m of vertical travel). Net height over the run: Office1 +0.29, Office2 +0.22,
+  Office6 +0.36, Mall1 +0.28, Dormitory4 +1.53 m (consistent with a return to the start floor, which the data does not state);
+  large unexplained net heights in Dormitory1-3, Campus1, Campus3, Mall2.
+Next: fix the pairing next to stairs (s04), reject stairs/walking pulses (s12), investigate Office3-5, then port to C++.
+
 Note: the worker/checker agents run on a model whose weekly limit is exhausted until 2026-12-03; until then the planner does
 the work and the checks, and the results get an independent checker pass once the agents are available again.
