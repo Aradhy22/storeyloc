@@ -107,5 +107,19 @@ zero-velocity-bounded double integration; stairs are not handled by this detecto
   large unexplained net heights in Dormitory1-3, Campus1, Campus3, Mall2.
 Next: fix the pairing next to stairs (s04), reject stairs/walking pulses (s12), investigate Office3-5, then port to C++.
 
+## T2 prototype v4 (2026-11-30): fixes and where tuning stops
+
+Changes after v1: closest start pulse + impulse symmetry (the speed gained must be lost: |impulse| ratio 0.4-2.5), pulse edges
+by hysteresis relative to the pulse peak (35 %, >= 0.05 m/s^2, grown at most 3 s), the platform calm (gyro < 0.35 rad/s) for
+>= 70 % of the ride, minimum ride height 1.5 m (the sim rig's ~1 m settle at the start is not a floor change).
+- Simulation: all elevator floor changes correct in **9 of 9** runs (s03, s04, s07-s13); e.g. s04 +3.56 / -7.06 m vs
+  +3.5 / -7.0 m (v1 failed s04 and s12).
+- Elevator-LIO: 64 of 79 segments detected (exact count in 10 of 20). v1 found 72 but was wrong on two simulation runs.
+  Office3-5 detect nothing: the platform moves hard for most of the run (median |gyro| 0.9-2.3 rad/s, |a| above g), which
+  stalls the attitude correction; IMU-only floor tracking does not cover that case.
+- **Tuning stops here.** Four versions were compared while looking at the Elevator-LIO counts, so those counts are now
+  development data, not an independent test; the report will say so. Next: the C++ port behind `use_barometer:=false`.
+Results: `data/results/phase5/rides_eval_v1.json` ... `rides_eval_v4.json`.
+
 Note: the worker/checker agents run on a model whose weekly limit is exhausted until 2026-12-03; until then the planner does
 the work and the checks, and the results get an independent checker pass once the agents are available again.

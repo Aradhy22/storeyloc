@@ -68,7 +68,7 @@ def smooth(x, t, win_s):
     return np.convolve(x, k, mode="same")
 
 
-def detect(t, a, w, pulse=0.12, min_pulse_s=0.5, max_ride_s=40.0, calm_gyro=0.35, min_dz=1.0):
+def detect(t, a, w, pulse=0.12, min_pulse_s=0.5, max_ride_s=40.0, calm_gyro=0.35, min_dz=1.5):
     az = vertical_accel(t, a, w)
     azl = smooth(az, t, 0.5)
     gyro = smooth(np.linalg.norm(w, axis=1), t, 1.0)
@@ -83,7 +83,14 @@ def detect(t, a, w, pulse=0.12, min_pulse_s=0.5, max_ride_s=40.0, calm_gyro=0.35
             while j < len(t) and sign[j] == sign[i]:
                 j += 1
             if t[j - 1] - t[i] >= min_pulse_s:
-                pulses.append((t[i], t[j - 1], int(sign[i]), i, j - 1))
+                sg = int(sign[i]); a0, a1 = i, j - 1
+                lo = max(0.05, 0.35 * float(np.max(sg * azl[i:j])))   # hysteresis edge relative to the pulse's own peak
+                n_max = int(3.0 / float(np.median(np.diff(t))))        # grow at most 3 s on each side
+                while a0 > 0 and i - a0 < n_max and sg * azl[a0 - 1] > lo:
+                    a0 -= 1
+                while a1 < len(t) - 1 and a1 - (j - 1) < n_max and sg * azl[a1 + 1] > lo:
+                    a1 += 1
+                pulses.append((t[a0], t[a1], sg, a0, a1))
             i = j
         else:
             i += 1
@@ -113,13 +120,30 @@ def detect(t, a, w, pulse=0.12, min_pulse_s=0.5, max_ride_s=40.0, calm_gyro=0.35
                 return j - n
         return lim
 
-    rides, k = [], 0
+    dtm = float(np.median(np.diff(t)))
+    impulse = [float(np.sum(azl[p[3]:p[4] + 1]) * dtm) for p in pulses]   # signed velocity change of each pulse [m/s]
+    rides, k, rejected = [], 0, []
     while k < len(pulses):
-        p = pulses[k]; m = k + 1
+        p = pulses[k]
+        # the end pulse is the next opposite-sign pulse; the start is the CLOSEST same-sign pulse before it (stray pulses from
+        # walking start/stop before the ride are skipped)
+        m = k + 1
         while m < len(pulses) and pulses[m][2] == p[2] and pulses[m][0] - p[1] < max_ride_s:
             m += 1
-        if m < len(pulses) and pulses[m][2] == -p[2] and pulses[m][0] - p[1] <= max_ride_s:
-            q = pulses[m]
+        if not (m < len(pulses) and pulses[m][2] == -p[2]):
+            k += 1
+            continue
+        s = m - 1
+        while s > k and abs(impulse[s]) < 0.4 * abs(impulse[m]):   # walk back to the start pulse that matches the stop pulse
+            s -= 1
+        p, q = pulses[s], pulses[m]
+        ratio = abs(impulse[s]) / max(1e-6, abs(impulse[m]))
+        calm_ride = bool(np.mean(gyro[p[3]:q[4] + 1] < calm_gyro) >= 0.7)   # a person may turn inside the cabin
+        calm_frac = float(np.mean(gyro[p[3]:q[4] + 1] < calm_gyro))
+        if not (q[0] - p[1] <= max_ride_s and 0.4 <= ratio <= 2.5 and calm_ride):
+            rejected.append({"t0": round(float(p[0]), 1), "t1": round(float(q[1]), 1), "ratio": round(ratio, 2),
+                             "calm_frac": round(calm_frac, 2), "gap_s": round(float(q[0] - p[1]), 1)})
+        if q[0] - p[1] <= max_ride_s and 0.4 <= ratio <= 2.5 and calm_ride:
             i0 = settle_back(p[3]); i1 = settle_fwd(q[4])
             ib = int(np.searchsorted(t, t[i0] - 2.0))
             bias = az[ib:i0].mean() if i0 - ib > 20 else 0.0
@@ -130,11 +154,11 @@ def detect(t, a, w, pulse=0.12, min_pulse_s=0.5, max_ride_s=40.0, calm_gyro=0.35
             dz = float(np.sum(v * dt))
             if abs(dz) >= min_dz:
                 rides.append({"t0": round(float(t[i0]), 2), "t1": round(float(t[i1]), 2), "dz_m": round(dz, 3),
-                              "peak_acc": round(float(np.max(np.abs(azl[i0:i1 + 1]))), 3)})
+                              "peak_acc": round(float(np.max(np.abs(azl[i0:i1 + 1]))), 3), "impulse_ratio": round(ratio, 2)})
                 k = m + 1
                 continue
-        k += 1
-    return rides, {"n_pulses": len(pulses)}
+        k = m if m > k else k + 1   # the stop pulse may start the next ride
+    return rides, {"n_pulses": len(pulses), "rejected": rejected}
 
 
 if __name__ == "__main__":
